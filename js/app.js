@@ -1,21 +1,22 @@
 /**
- * ALUZ — Lógica da vitrine (script.js)
+ * ALUZ — Lógica da vitrine (js/app.js)
  *
- * Este módulo controla toda a interatividade do site da ALUZ (streetwear underground):
- * a navegação entre as seções da barra lateral, a listagem e a busca de produtos,
- * a página de detalhe de cada peça (com galeria de fotos e tabela de medidas),
- * o carrinho de compras (pedido finalizado pelo WhatsApp) e a animação de introdução (intro) exibida ao abrir o site.
+ * Este arquivo controla toda a interatividade do site da ALUZ (streetwear underground):
+ * a navegação entre as seções (com endereço próprio para cada tela), a listagem e a busca de produtos,
+ * a página de detalhe de cada peça (galeria, tabela de medidas, tamanho, compartilhar), o carrinho de compras
+ * (pedido finalizado pelo WhatsApp) e a animação de introdução (intro) exibida ao abrir o site.
  *
- * Os dados dos produtos ficam em um array local (`products`), e o HTML de cada tela
- * é gerado dinamicamente via template strings e injetado no DOM definido em `index.html`.
+ * Os dados (produtos, WhatsApp, informações da loja, frete) ficam em js/data.js, que precisa ser carregado antes deste.
+ * O HTML de cada tela é gerado via template strings e injetado no DOM definido em `index.html`;
+ * todo dado que entra nesses templates passa por esc() para evitar que texto vire código.
  *
  * Main functionality:
  *  - Referenciar os elementos do DOM usados pelo site (busca, grid, detalhe, views, botões)
- *  - Manter o catálogo de produtos e resolver o caminho das imagens (pasta `fotos/`)
+ *  - Navegar por URL (#produtos, #produto/<slug>, #carrinho...): botão voltar, links compartilháveis e título da aba por seção
  *  - Alternar entre as views: "Quem Somos", "Produtos", "Carrinho", "Ensaio de Fotos" e "Informações"
  *  - Renderizar a lista de produtos com filtro por texto digitado na busca
- *  - Abrir o detalhe do produto (galeria com miniaturas) e a tela de medidas
- *  - Carrinho: botões "Colocar no carrinho" e "Comprar já", tamanho, quantidade, total e finalização do pedido no WhatsApp (salvo no localStorage)
+ *  - Abrir o detalhe do produto (galeria com miniaturas) e a tela de medidas, movendo o foco para o título
+ *  - Carrinho: botões "Colocar no carrinho" e "Comprar já", tamanho, quantidade, frete por CEP, total e finalização do pedido no WhatsApp (salvo no localStorage)
  *  - Montar os contatos da barra lateral e a view "Informações" a partir de SITE_INFO (renderStoreInfo)
  *  - Controlar o menu hambúrguer da versão mobile (abre/fecha com botão, Esc, clique fora ou ao escolher uma seção)
  *  - Controlar a intro animada (tempo, clique/tecla para pular, memória por sessão)
@@ -43,132 +44,26 @@ const cartView           = document.querySelector("#cart-view");            // V
 const cartContent        = document.querySelector("#cart-content");         // Container dos itens e do resumo do pedido (preenchido por renderCart)
 const cartBadge          = document.querySelector("#cart-badge");           // Contador de unidades ao lado de "Carrinho" no menu
 
-// Número de WhatsApp da loja, no formato internacional (55 = Brasil, 47 = DDD) e sem símbolos.
-// É usado para montar o link wa.me com o pedido do carrinho em getOrderLink().
-const WHATSAPP_NUMBER = "5547989288039";
-
-// Informações da loja exibidas na barra lateral e na view "Informações".
-// Preencha os campos abaixo; o que ficar vazio simplesmente não aparece no site.
-const SITE_INFO = {
-  instagram : "aluzlab",   // usuário do Instagram, com ou sem @ (ex.: "aluz.streetwear") -> aparece um botão "Instagram"
-  payment   : [],   // formas de pagamento (ex.: ["Pix", "Cartão de crédito em até 3x"]) -> bloco "Pagamento"
-  shipping  : "",   // como e quanto tempo leva o envio (ex.: "Enviamos para todo o Brasil pelos Correios. Prazo e frete combinados no WhatsApp.") -> bloco "Envio"
-  returns   : ""    // política de trocas e devoluções (aceita "\n" para quebrar linha) -> bloco "Trocas e devoluções"
-};
-
-// ---------------------------------- Frete (calculado pelo CEP do cliente) ----------------------------------
-// O CEP é consultado no ViaCEP (serviço gratuito) para descobrir cidade e estado; o valor vem desta tabela, por região.
-// ATENÇÃO: os valores abaixo são EXEMPLOS. Troque pelos preços que você realmente paga/cobra nos Correios ou transportadora.
-const SHIPPING = {
-  originUF : "SC",   // estado de onde a ALUZ envia (usa a linha "mesmoEstado")
-  freeAbove: 0,      // frete grátis para compras a partir deste valor em R$ (0 = nunca é grátis). Ex.: 300
-  rates: {
-    mesmoEstado: { price: 18, days: "2 a 4 dias úteis" },
-    sul        : { price: 25, days: "3 a 6 dias úteis" },
-    sudeste    : { price: 35, days: "4 a 8 dias úteis" },
-    centroOeste: { price: 45, days: "5 a 9 dias úteis" },
-    nordeste   : { price: 55, days: "7 a 12 dias úteis" },
-    norte      : { price: 65, days: "8 a 14 dias úteis" }
-  }
-};
-
-// Região de cada estado (usada para escolher a linha da tabela acima)
-const UF_REGION = {
-  PR: "sul", SC: "sul", RS: "sul",
-  SP: "sudeste", RJ: "sudeste", MG: "sudeste", ES: "sudeste",
-  DF: "centroOeste", GO: "centroOeste", MT: "centroOeste", MS: "centroOeste",
-  BA: "nordeste", SE: "nordeste", AL: "nordeste", PE: "nordeste", PB: "nordeste", RN: "nordeste", CE: "nordeste", PI: "nordeste", MA: "nordeste",
-  AM: "norte", PA: "norte", AC: "norte", RO: "norte", RR: "norte", AP: "norte", TO: "norte"
-};
-
-// Nome por extenso de cada estado (mostrado na tela de finalização)
-const UF_NAMES = {
-  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo",
-  GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba",
-  PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul",
-  RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins"
-};
-
-// ================================= STEP 2: Catálogo de produtos =================================
-/**
- * Estrutura de um produto (todos os campos são strings, exceto `gallery`):
- *
- * @typedef  {Object}   Product
- * @property {string}   name               Nome exibido da peça (também usado na mensagem do WhatsApp)
- * @property {string}   category           Categoria (ex.: "camiseta", "acessório", "casaco"); também define a classe do desenho placeholder `garment-<categoria>`
- * @property {string}   color              Cor da peça (aparece na linha de categoria e no rodapé do card)
- * @property {string}   [price]            Preço já formatado, ou texto como "a informar"; ignorado quando `soldOut` é true (o site mostra "VENDIDO")
- * @property {boolean}  [soldOut]          Peça vendida: troca o botão de compra por "PEÇA VENDIDA", mostra o selo VENDIDO e esmaece a foto
- * @property {string}   [image]            Arquivo da foto principal (usada na listagem); sem ela, um desenho placeholder é exibido
- * @property {string[]} [gallery]          Fotos do detalhe; a primeira é a foto principal e as demais viram miniaturas
- * @property {string}   [measureImage]     Imagem de referência de medidas (opcional)
- * @property {Object<string, Object<string, number>>} [measures]  Tabela de medidas em cm, por tamanho e por medida.
- *                                         Ex.: { P: { largura: 52, altura: 68 }, M: { largura: 56, altura: 72 } }
- *                                         Cada peça tem as suas (ex.: calça -> { cintura: 38, comprimento: 100 }).
- *                                         O botão "VER MEDIDAS" aparece se existir `measures` ou `measureImage`.
- * @property {string}   description        Texto exibido na listagem/detalhe (aceita "\n", pois o CSS usa `white-space: pre-line`)
- * @property {string}   [measureDescription] Texto de composição/tecido exibido na tela de medidas
- */
-
-/** @type {Product[]} Lista de peças do catálogo. Para cadastrar um produto novo, basta adicionar um objeto aqui. */
-const products = [
-  {
-    name               : "Camisa polo “EQU1L1BR1UM” V2",
-    category           : "camiseta",
-    color              : "Preto / Branco",
-    price              : "R$ 220,00",
-    image              : "camiseta ying yang.png",
-    gallery            : ["camiseta ying yang.png", "ensaio ft 1.png", "ensaio ft 3.png"],
-    measureImage       : "polo_medidas.png",
-    measures           : {
-      P  : { largura: 52, altura: 68 },
-      M  : { largura: 56, altura: 72 },
-      G  : { largura: 60, altura: 76 },
-      GG : { largura: 64, altura: 80 }
-    },
-    description        : "Camisa polo “EQU1L1BR1UM” V2\nConferir Tamanhos Disponíveis\nPREÇO R$220,00",
-    measureDescription : "Camisa feita de malha ponto de Roma com 92% viscose e 7% elastano para um melhor caimento e conforto durante o uso. Patchwork desfiados com estampas em silk-screen na parte frontal e nas costas. Contendo também em toda a camisa costuras duplas para maior resistência e durabilidade. Podendo ocorrer pequenas variações de uma peça para outra."
-  },
-  {
-    name        : "Boné Jeans",
-    category    : "acessório",
-    soldOut     : true,
-    color       : "Jeans",
-    image       : "bone jeans.png",
-    gallery     : ["bone jeans.png", "ensaio ft 2.png"],
-    description : "CADET-CAP UPCYCLING 1/1\nTAM: regulável"
-  },
-  {
-    name     : "Jaqueta Moletom",
-    category : "casaco",
-    color    : "Preto",
-    price    : "a informar",
-    image    : "jaqueta moletom.PNG"
-  }
-];
-
-// ================================= STEP 3: Caminho das imagens =================================
-// pasta onde ficam as fotos (mude aqui se renomear a pasta)
-const IMG_DIR = "fotos/";
+// ================================= STEP 1.1: Utilitários =================================
 
 /**
- * Prefixa o nome de um arquivo de imagem com a pasta de fotos.
+ * Escapa os caracteres especiais de HTML (&, <, >, ") de um texto, para que ele seja exibido
+ * como texto e nunca interpretado como código. É usado em todo dado que entra em `innerHTML`
+ * (nome, descrição, cor etc.), o que protege o site caso os dados passem a vir de fora (planilha, painel).
+ * Valores vazios (undefined/null) viram texto vazio.
  *
- * Mantém valores vazios (undefined/null/"") intactos, para que produtos sem
- * `measureImage`, por exemplo, continuem sem imagem em vez de virar "fotos/undefined".
- *
- * @param {string|undefined} file - Nome do arquivo (ex.: "bone jeans.png")
- * @returns {string|undefined} Caminho completo (ex.: "fotos/bone jeans.png") ou o próprio valor vazio
+ * @param {*} text
+ * @returns {string}
  */
-const withDir = (file) => (file ? IMG_DIR + file : file);
+const escapeHTML = (text) =>
+  text == null
+    ? ""
+    : String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+const esc = escapeHTML; // apelido curto para usar dentro das template strings
 
-// Normaliza todos os produtos uma única vez na carga da página:
-// troca os nomes de arquivo por caminhos completos (image, measureImage e cada item de gallery).
-products.forEach((product) => {
-  product.image = withDir(product.image);
-  product.measureImage = withDir(product.measureImage);
-  if (product.gallery) product.gallery = product.gallery.map(withDir);
-});
+/** Formata um número como moeda brasileira (ex.: "R$ 440,00"). Fica aqui no topo porque é usada já na carga da página (view "Informações"). */
+const formatBRL = (value) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
 
 // ================================= STEP 4: Navegação entre views =================================
 
@@ -210,6 +105,9 @@ function showView(viewName) {
 
   // Ao abrir o carrinho: redesenha os itens (o conteúdo pode ter mudado desde a última visita)
   if (viewName === "carrinho") renderCart();
+
+  // Mantém o endereço (#produtos, #carrinho etc.) e o título da aba em sincronia com a view aberta
+  if (VIEW_ROUTES[viewName]) setRoute(VIEW_ROUTES[viewName]);
 }
 
 /**
@@ -233,6 +131,106 @@ function closeProductDetail() {
   catalogView.classList.remove("measure-view");
   catalogView.querySelector(".measure-heading")?.remove(); // "?." evita erro quando o título de medidas não existe
   catalogView.querySelector(".catalog-heading").hidden = false;
+  setRoute("produtos"); // voltou para a lista: o endereço deixa de apontar para a peça
+}
+
+// ================================= STEP 4.1: Navegação por URL (hash) =================================
+// Cada tela tem um endereço próprio, o que faz o botão "voltar" do navegador funcionar e permite
+// compartilhar o link de uma peça:
+//   #quem-somos   #produtos   #carrinho   #ensaio   #informacoes   #produto/<slug>   #medidas/<slug>
+// Sem hash (página aberta pelo endereço puro) o site abre em "Quem Somos".
+
+const SITE_NAME = "ALUZ";
+
+// Nome da view (valor de data-view nos botões) -> trecho do endereço, e o inverso
+const VIEW_ROUTES = { "quem-somos": "quem-somos", "pronto-entrega": "produtos", "carrinho": "carrinho", "ensaio-fotos": "ensaio", "informacoes": "informacoes" };
+const ROUTE_VIEWS = Object.fromEntries(Object.entries(VIEW_ROUTES).map(([view, route]) => [route, view]));
+
+// Título da aba por view (a home usa o título completo da marca)
+const VIEW_TITLES = { "produtos": "Produtos", "carrinho": "Carrinho", "ensaio": "Ensaio de Fotos", "informacoes": "Informações" };
+
+let currentRoute = "";   // rota já aplicada; evita refazer o trabalho quando o hash muda por causa do próprio site
+let isRouting = false;   // true enquanto applyRoute() monta a tela: nesse intervalo o site não mexe no endereço
+
+// "" e "quem-somos" são a mesma tela (home)
+const canonicalRoute = (route) => route || "quem-somos";
+
+/**
+ * Título da aba para uma rota (ex.: "Produtos — ALUZ" ou "<nome da peça> — ALUZ").
+ *
+ * @param {string} route
+ * @returns {string}
+ */
+function titleForRoute(route) {
+  const [head, slug] = route.split("/");
+  const product = products.find((item) => item.slug === slug);
+  if (product && head === "produto") return `${product.name} — ${SITE_NAME}`;
+  if (product && head === "medidas") return `Medidas: ${product.name} — ${SITE_NAME}`;
+  if (VIEW_TITLES[route]) return `${VIEW_TITLES[route]} — ${SITE_NAME}`;
+  return `${SITE_NAME} — Streetwear da Rua`;
+}
+
+/**
+ * Registra no endereço a tela que acabou de ser aberta (isso cria uma entrada no histórico do navegador)
+ * e atualiza o título da aba. Não faz nada enquanto uma rota está sendo aplicada ou se o endereço já é o mesmo.
+ *
+ * @param {string} route - Ex.: "produtos" ou "produto/camisa-polo-equ1l1br1um-v2"
+ * @returns {void}
+ */
+function setRoute(route) {
+  if (isRouting) return;
+  document.title = titleForRoute(route);
+  if (canonicalRoute(route) === canonicalRoute(currentRoute)) return;
+  currentRoute = route;
+  location.hash = route;
+}
+
+/**
+ * Monta a tela que corresponde a uma rota (usado ao carregar a página e quando o hash muda
+ * pelo botão voltar/avançar ou por um link colado). Rotas desconhecidas caem na tela mais próxima.
+ *
+ * @param {string} route - Conteúdo do hash, sem o "#"
+ * @returns {void}
+ */
+function applyRoute(route) {
+  const [head, slug] = route.split("/");
+  const product = slug ? products.find((item) => item.slug === slug) : null;
+  let resolved;
+
+  isRouting = true;
+  try {
+    if (product && (head === "produto" || head === "medidas")) {
+      showView("pronto-entrega");
+      openProductDetail(product);
+      if (head === "medidas" && hasMeasures(product)) openMeasures(product);
+      resolved = head === "medidas" && hasMeasures(product) ? route : `produto/${product.slug}`;
+    } else if (ROUTE_VIEWS[route]) {
+      showView(ROUTE_VIEWS[route]);
+      resolved = route;
+    } else if (head === "produto" || head === "medidas") {
+      showView("pronto-entrega"); // peça inexistente: mostra o catálogo
+      resolved = "produtos";
+    } else {
+      showView("quem-somos");
+      resolved = "quem-somos";
+    }
+  } finally {
+    isRouting = false;
+  }
+
+  // Endereço inválido: troca pelo mais próximo sem criar outra entrada no histórico
+  if (route !== "" && resolved !== route) history.replaceState(null, "", `#${resolved}`);
+  currentRoute = route === "" ? "" : resolved;
+  document.title = titleForRoute(resolved);
+}
+
+/** Lê o hash atual (sem o "#"), tolerando endereços malformados. */
+function readRouteFromUrl() {
+  try {
+    return decodeURIComponent(location.hash.slice(1));
+  } catch (error) {
+    return "";
+  }
 }
 
 // ================================= STEP 5: Link do WhatsApp =================================
@@ -246,6 +244,18 @@ function closeProductDetail() {
  * @returns {string} URL completa que abre a conversa no WhatsApp
  */
 const getOrderLink = (message) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+
+/**
+ * Link direto da peça, para ir na mensagem do pedido (ex.: https://seusite.com.br/#produto/boné-jeans).
+ * Só existe quando o site está publicado (http/https): aberto como arquivo local, o link não serviria para ninguém.
+ *
+ * @param {Product} product
+ * @returns {string} Link da peça ou string vazia
+ */
+function getProductLink(product) {
+  if (!/^https?:$/.test(location.protocol)) return "";
+  return `${location.href.split("#")[0]}#produto/${product.slug}`;
+}
 
 // ================================= STEP 5.1: Auxiliares de venda e medidas =================================
 
@@ -300,7 +310,7 @@ function getSizePickerHTML(product) {
   if (sizes.length === 0 || product.soldOut) return "";
   return `<div class="size-picker" role="group" aria-label="Escolha o tamanho">
       <span class="size-picker-label">Tamanho</span>
-      ${sizes.map((size) => `<button class="size-chip" type="button" data-size="${size}" aria-pressed="false">${size}</button>`).join("")}
+      ${sizes.map((size) => `<button class="size-chip" type="button" data-size="${esc(size)}" aria-pressed="false">${esc(size)}</button>`).join("")}
       <p class="size-hint" role="alert" hidden>Escolha um tamanho para continuar.</p>
     </div>`;
 }
@@ -336,8 +346,8 @@ function getMeasureTableHTML(product) {
   const columns = Math.min(sizes.length, 4); // mais de 4 tamanhos quebram para a linha de baixo
   const cells = sizes.map(([size, values]) => `
         <div>
-          <span>${size}</span>
-          ${Object.entries(values).map(([label, cm]) => `<strong>${label.toUpperCase()} ${cm} cm</strong>`).join("")}
+          <span>${esc(size)}</span>
+          ${Object.entries(values).map(([label, cm]) => `<strong>${esc(label.toUpperCase())} ${esc(cm)} cm</strong>`).join("")}
         </div>`).join("");
 
   return `<div class="measure-table" style="--cols:${columns}" aria-label="Tabela de medidas">${cells}
@@ -373,8 +383,8 @@ function openProductDetail(product) {
 
   // Foto principal = primeira da galeria; sem fotos, usa o desenho placeholder da categoria
   const image = gallery.length
-    ? `<img src="${gallery[0]}" alt="${product.name}">`
-    : `<div class="garment garment-${product.category}" aria-hidden="true">
+    ? `<img src="${esc(gallery[0])}" alt="${esc(product.name)}">`
+    : `<div class="garment garment-${esc(product.category)}" aria-hidden="true">
          <span class="garment-label">ALUZ</span>
        </div>`;
 
@@ -383,10 +393,10 @@ function openProductDetail(product) {
     <div class="detail-gallery">
       <div class="detail-image${product.soldOut ? " is-sold-out" : ""}">${image}${getSoldBadgeHTML(product)}</div>
       ${gallery.length > 1 ? `
-        <div class="detail-thumbnails" aria-label="Fotos de ${product.name}">
+        <div class="detail-thumbnails" aria-label="Fotos de ${esc(product.name)}">
           ${gallery.map((photo, index) => `
-            <button class="detail-thumbnail${index === 0 ? " active" : ""}" type="button" data-photo-index="${index}" aria-label="Ver foto ${index + 1} de ${product.name}" aria-pressed="${index === 0}">
-              <img src="${photo}" alt="">
+            <button class="detail-thumbnail${index === 0 ? " active" : ""}" type="button" data-photo-index="${index}" aria-label="Ver foto ${index + 1} de ${esc(product.name)}" aria-pressed="${index === 0}">
+              <img src="${esc(photo)}" alt="">
             </button>
           `).join("")}
         </div>
@@ -395,16 +405,17 @@ function openProductDetail(product) {
     <div class="detail-info">
       <button class="detail-back" type="button">‹ Todas as peças</button>
       <div class="detail-copy">
-        <p class="detail-category">${product.category} / ${product.color || ""}</p>
-        <h2>${product.name}</h2>
-        <p class="product-description">${product.description || ""}</p>
+        <p class="detail-category">${esc(product.category)} / ${esc(product.color)}</p>
+        <h2 tabindex="-1">${esc(product.name)}</h2>
+        <p class="product-description">${esc(product.description)}</p>
       </div>
       ${hasMeasures(product) ? '<button class="measure-button detail-measure-button" type="button">VER MEDIDAS</button>' : ""}
+      <button class="measure-button share-button" type="button">COMPARTILHAR</button>
       ${getSizePickerHTML(product)}
       ${getBuyButtonHTML(product)}
       <div class="detail-meta">
-        <span>${product.color || ""}</span>
-        <span>${getPriceLabel(product)}</span>
+        <span>${esc(product.color)}</span>
+        <span>${esc(getPriceLabel(product))}</span>
       </div>
     </div>
   `;
@@ -415,8 +426,13 @@ function openProductDetail(product) {
   productGrid.hidden = true;
 
   // Os botões acima foram criados agora (via innerHTML), então os listeners são ligados aqui
-  productDetail.querySelector(".detail-back").addEventListener("click", closeProductDetail);
+  productDetail.querySelector(".detail-back").addEventListener("click", () => {
+    closeProductDetail();
+    // Devolve o foco ao botão "VER PRODUTO" da peça que estava aberta (teclado e leitores de tela)
+    productGrid.querySelector(`[data-slug="${product.slug}"] .product-open-button`)?.focus();
+  });
   productDetail.querySelector(".detail-measure-button")?.addEventListener("click", () => openMeasures(product));
+  productDetail.querySelector(".share-button").addEventListener("click", (event) => shareProduct(product, event.currentTarget));
 
   // Miniaturas: ao clicar, troca a foto principal e atualiza o estado "ativo" das miniaturas
   productDetail.querySelectorAll(".detail-thumbnail").forEach((thumbnail) => {
@@ -434,6 +450,35 @@ function openProductDetail(product) {
       });
     });
   });
+
+  // Acessibilidade: leva o foco ao título da peça, para o leitor de tela anunciar a tela nova
+  productDetail.querySelector("h2")?.focus();
+
+  setRoute(`produto/${product.slug}`);
+}
+
+/**
+ * Compartilha o link da peça: usa o menu de compartilhar do celular quando existe;
+ * no computador copia o link para a área de transferência (ou mostra o link para copiar à mão).
+ *
+ * @param {Product} product - Peça aberta
+ * @param {HTMLButtonElement} button - Botão clicado (o texto dele confirma "LINK COPIADO")
+ * @returns {Promise<void>}
+ */
+async function shareProduct(product, button) {
+  const url = location.href;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: `${product.name} — ${SITE_NAME}`, url });
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    button.textContent = "LINK COPIADO ✓";
+    setTimeout(() => { button.textContent = "COMPARTILHAR"; }, 2000);
+  } catch (error) {
+    if (error && error.name === "AbortError") return; // a pessoa fechou o menu de compartilhar
+    window.prompt("Copie o link da peça:", url);       // sem permissão para copiar automaticamente
+  }
 }
 
 // ================================= STEP 7: Tela de medidas =================================
@@ -459,15 +504,15 @@ function openMeasures(product) {
   // Imagem de referência: a imagem de medidas; sem ela, a foto principal (ou o desenho placeholder da categoria)
   const referenceImage = product.measureImage || (product.gallery && product.gallery[0]) || product.image;
   const referenceHTML = referenceImage
-    ? `<img src="${referenceImage}" alt="${product.measureImage ? "Tabela de referência de medidas para " : "Foto de "}${product.name}">`
-    : `<div class="garment garment-${product.category}" aria-hidden="true"><span class="garment-label">ALUZ</span></div>`;
+    ? `<img src="${esc(referenceImage)}" alt="${product.measureImage ? "Tabela de referência de medidas para " : "Foto de "}${esc(product.name)}">`
+    : `<div class="garment garment-${esc(product.category)}" aria-hidden="true"><span class="garment-label">ALUZ</span></div>`;
 
   // Ativa o modo de medidas e substitui qualquer título de medidas anterior por um novo
   catalogView.classList.add("measure-view");
   catalogView.querySelector(".measure-heading")?.remove();
   const measureHeading = document.createElement("div");
   measureHeading.className = "measure-heading";
-  measureHeading.innerHTML = `<h1>${product.name}</h1>`;
+  measureHeading.innerHTML = `<h1 tabindex="-1">${esc(product.name)}</h1>`;
   catalogView.insertBefore(measureHeading, productDetail); // O título entra logo acima do painel de detalhe
 
   productDetail.innerHTML = `
@@ -475,14 +520,14 @@ function openMeasures(product) {
     <div class="detail-info">
       <button class="detail-back" type="button">‹ Voltar ao produto</button>
       <div class="detail-copy">
-        <p class="product-description">${product.measureDescription || ""}</p>
+        <p class="product-description">${esc(product.measureDescription)}</p>
       </div>
       ${getMeasureTableHTML(product)}
       ${getSizePickerHTML(product)}
       ${getBuyButtonHTML(product)}
       <div class="detail-meta">
-        <span>${product.color || ""}</span>
-        <span>${getPriceLabel(product)}</span>
+        <span>${esc(product.color)}</span>
+        <span>${esc(getPriceLabel(product))}</span>
       </div>
     </div>
   `;
@@ -494,6 +539,11 @@ function openMeasures(product) {
 
   // "Voltar ao produto" reabre o detalhe do mesmo produto
   productDetail.querySelector(".detail-back").addEventListener("click", () => openProductDetail(product));
+
+  // Acessibilidade: foco no título da tela de medidas
+  measureHeading.querySelector("h1").focus();
+
+  setRoute(`medidas/${product.slug}`);
 }
 
 // ================================= STEP 8: Lista de produtos e busca =================================
@@ -545,25 +595,25 @@ function renderProducts() {
   productGrid.innerHTML = visibleProducts.map((product) => {
     // Foto da listagem; sem foto, usa o desenho placeholder da categoria
     const image = product.image
-      ? `<img src="${product.image}" alt="${product.name}">`
-      : `<div class="garment garment-${product.category}" aria-hidden="true">
+      ? `<img src="${esc(product.image)}" alt="${esc(product.name)}">`
+      : `<div class="garment garment-${esc(product.category)}" aria-hidden="true">
            <span class="garment-label">ALUZ</span>
          </div>`;
 
     return `
-      <article class="product-listing${product.soldOut ? " is-sold-out" : ""}">
+      <article class="product-listing${product.soldOut ? " is-sold-out" : ""}" data-slug="${esc(product.slug)}">
         <div class="listing-image">${image}${getSoldBadgeHTML(product)}</div>
         <div class="listing-info">
-          <p class="detail-category">${product.category} / ${product.color}</p>
-          <h2>${product.name}</h2>
-          <p class="product-description">${product.description || ""}</p>
+          <p class="detail-category">${esc(product.category)} / ${esc(product.color)}</p>
+          <h2>${esc(product.name)}</h2>
+          <p class="product-description">${esc(product.description)}</p>
           <div class="listing-actions">
             <button class="product-open-button" type="button">VER PRODUTO</button>
             ${getBuyButtonHTML(product)}
           </div>
           <div class="detail-meta">
-            <span>${product.color}</span>
-            <span>${getPriceLabel(product)}</span>
+            <span>${esc(product.color)}</span>
+            <span>${esc(getPriceLabel(product))}</span>
           </div>
         </div>
       </article>
@@ -592,22 +642,37 @@ function renderProducts() {
 
 // ================================= STEP 8.1: Informações da loja e contato =================================
 
-/**
- * Escapa caracteres especiais de HTML (&, <, >, ") de um texto vindo de SITE_INFO,
- * para que ele seja exibido como texto e nunca interpretado como código.
- *
- * @param {string} text
- * @returns {string}
- */
-const escapeHTML = (text) =>
-  String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+/** Nome de cada linha da tabela SHIPPING, como aparece na view "Informações" (a ordem é a ordem de exibição). */
+const SHIPPING_LABELS = {
+  mesmoEstado: () => `${UF_NAMES[SHIPPING.originUF] || SHIPPING.originUF} (mesmo estado)`,
+  sul        : () => "Demais estados do Sul",
+  sudeste    : () => "Sudeste",
+  centroOeste: () => "Centro-Oeste",
+  nordeste   : () => "Nordeste",
+  norte      : () => "Norte"
+};
 
 /**
- * Monta os contatos da barra lateral e os blocos da view "Informações" a partir de SITE_INFO.
+ * Lista de frete e prazo por região, montada a partir de SHIPPING (a mesma tabela que o carrinho usa).
+ * Assim o que o cliente lê em "Informações" nunca difere do que ele paga no carrinho.
  *
- * - Barra lateral: botão de WhatsApp (sempre) e de Instagram (se `instagram` estiver preenchido).
- * - View "Informações": "Como comprar" (sempre) e, só se preenchidos, "Pagamento", "Envio" e
- *   "Trocas e devoluções"; no fim, os mesmos botões de contato.
+ * @returns {string} HTML da lista (vazio se SHIPPING não tiver nenhuma região)
+ */
+function shippingListHTML() {
+  const rows = Object.keys(SHIPPING_LABELS)
+    .filter((key) => SHIPPING.rates[key])
+    .map((key) => `<li><span>${esc(SHIPPING_LABELS[key]())}</span><strong>${formatBRL(SHIPPING.rates[key].price)} · ${esc(SHIPPING.rates[key].days)}</strong></li>`);
+  if (rows.length === 0) return "";
+  const free = SHIPPING.freeAbove > 0 ? `<p class="info-note">Frete grátis em compras a partir de ${formatBRL(SHIPPING.freeAbove)}.</p>` : "";
+  return `<ul class="ship-list">${rows.join("")}</ul>${free}<p class="info-note">O valor exato aparece no carrinho, depois que você informa o CEP.</p>`;
+}
+
+/**
+ * Monta os contatos da barra lateral e os blocos da view "Informações" a partir de SITE_INFO e SHIPPING.
+ *
+ * - Barra lateral: botão de WhatsApp (sempre), de Instagram e de E-mail (se preenchidos em SITE_INFO).
+ * - View "Informações": "Como comprar" e "Envio e prazo" (sempre) e, só se preenchidos, "Pagamento",
+ *   "Trocas e devoluções" e "Perguntas frequentes"; no fim, os mesmos botões de contato.
  *
  * Roda uma vez, na carga da página.
  *
@@ -619,11 +684,13 @@ const escapeHTML = (text) =>
 function renderStoreInfo() {
   const linkAttrs = 'target="_blank" rel="noopener noreferrer"';
   const instagram = SITE_INFO.instagram.trim().replace(/^@/, "");
+  const email = SITE_INFO.email.trim();
 
   // Botões de contato (reaproveitados na barra lateral e no fim da view "Informações")
   const contactLinks = [
     `<a href="https://wa.me/${WHATSAPP_NUMBER}" ${linkAttrs}>WhatsApp</a>`,
-    instagram ? `<a href="https://instagram.com/${encodeURIComponent(instagram)}" ${linkAttrs}>Instagram</a>` : ""
+    instagram ? `<a href="https://instagram.com/${encodeURIComponent(instagram)}" ${linkAttrs}>Instagram</a>` : "",
+    email ? `<a href="mailto:${esc(email)}">E-mail</a>` : ""
   ].join("");
 
   sidebarContact.innerHTML = `
@@ -631,7 +698,7 @@ function renderStoreInfo() {
     <div class="sidebar-contact-links">${contactLinks}</div>
   `;
 
-  // Cada bloco é [título, HTML do conteúdo]; só entram os que têm informação
+  // Cada bloco é [título, HTML do conteúdo, classe extra]; só entram os que têm informação
   const blocks = [
     ["Como comprar", `
       <ol>
@@ -643,18 +710,28 @@ function renderStoreInfo() {
       </ol>`]
   ];
   if (SITE_INFO.payment.length) {
-    blocks.push(["Pagamento", `<ul>${SITE_INFO.payment.map((item) => `<li>${escapeHTML(item)}</li>`).join("")}</ul>`]);
+    blocks.push(["Pagamento", `<ul>${SITE_INFO.payment.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`]);
   }
-  if (SITE_INFO.shipping.trim()) {
-    blocks.push(["Envio", `<p>${escapeHTML(SITE_INFO.shipping.trim())}</p>`]);
+  const shippingText = SITE_INFO.shipping.trim();
+  const shippingList = shippingListHTML();
+  if (shippingText || shippingList) {
+    blocks.push(["Envio e prazo", `${shippingText ? `<p>${esc(shippingText)}</p>` : ""}${shippingList}`]);
   }
   if (SITE_INFO.returns.trim()) {
-    blocks.push(["Trocas e devoluções", `<p>${escapeHTML(SITE_INFO.returns.trim())}</p>`]);
+    blocks.push(["Trocas e devoluções", `<p>${esc(SITE_INFO.returns.trim())}</p>`]);
+  }
+  if (SITE_INFO.faq.length) {
+    // <details> abre e fecha sem JavaScript e já funciona com teclado e leitor de tela
+    blocks.push(["Perguntas frequentes", SITE_INFO.faq.map((item) => `
+      <details class="faq-item">
+        <summary>${esc(item.q)}</summary>
+        <p>${esc(item.a)}</p>
+      </details>`).join(""), "info-block-wide"]);
   }
   blocks.push(["Contato", `<div class="info-links">${contactLinks}</div>`]);
 
   infoContent.innerHTML = blocks
-    .map(([title, body]) => `<section class="info-block"><h2>${title}</h2>${body}</section>`)
+    .map(([title, body, extra = ""]) => `<section class="info-block ${extra}"><h2>${title}</h2>${body}</section>`)
     .join("");
 }
 
@@ -690,9 +767,6 @@ function parsePrice(text) {
   const value = Number(match[0].replace(/\./g, "").replace(",", "."));
   return Number.isFinite(value) ? value : null;
 }
-
-/** Formata um número como moeda brasileira (ex.: "R$ 440,00"). */
-const formatBRL = (value) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 /**
  * Lê o carrinho salvo, descartando itens inválidos (peça que não existe mais, vendida ou com tamanho antigo).
@@ -907,14 +981,14 @@ function renderCart() {
     const unit = parsePrice(product.price);
     const photo = product.image || (product.gallery && product.gallery[0]);
     const image = photo
-      ? `<img src="${photo}" alt="${escapeHTML(product.name)}">`
-      : `<div class="garment garment-${product.category}" aria-hidden="true"><span class="garment-label">ALUZ</span></div>`;
+      ? `<img src="${esc(photo)}" alt="${esc(product.name)}">`
+      : `<div class="garment garment-${esc(product.category)}" aria-hidden="true"><span class="garment-label">ALUZ</span></div>`;
     const sizes = getSizes(product);
     const sizeSelect = sizes.length ? `
         <label class="cart-size">Tamanho
           <select data-cart-size>
             <option value="">Escolher</option>
-            ${sizes.map((size) => `<option value="${size}"${size === line.size ? " selected" : ""}>${size}</option>`).join("")}
+            ${sizes.map((size) => `<option value="${esc(size)}"${size === line.size ? " selected" : ""}>${esc(size)}</option>`).join("")}
           </select>
         </label>` : "";
 
@@ -922,8 +996,8 @@ function renderCart() {
       <article class="cart-item" data-cart-index="${index}">
         <div class="cart-item-image">${image}</div>
         <div class="cart-item-info">
-          <p class="detail-category">${product.category} / ${product.color || ""}</p>
-          <h2>${product.name}</h2>${sizeSelect}
+          <p class="detail-category">${esc(product.category)} / ${esc(product.color)}</p>
+          <h2>${esc(product.name)}</h2>${sizeSelect}
           <div class="cart-item-row">
             <div class="cart-qty" role="group" aria-label="Quantidade">
               <button type="button" data-cart-qty="-1" aria-label="Diminuir quantidade">−</button>
@@ -1182,8 +1256,10 @@ function submitCheckout(form) {
   }
 
   const lines = cart.map((line) => {
-    const unit = parsePrice(findProduct(line.name).price);
-    return `• ${line.qty}x ${line.name}${line.size ? ` — Tam. ${line.size}` : ""} — ${unit === null ? "preço a combinar" : formatBRL(unit * line.qty)}`;
+    const product = findProduct(line.name);
+    const unit = parsePrice(product.price);
+    const link = getProductLink(product);
+    return `• ${line.qty}x ${line.name}${line.size ? ` — Tam. ${line.size}` : ""}${product.color ? ` — Cor: ${product.color}` : ""} — ${unit === null ? "preço a combinar" : formatBRL(unit * line.qty)}${link ? `\n  ${link}` : ""}`;
   });
   const totals = getCartTotals();
   const cep = maskCep(cartShipping.cep);
@@ -1260,12 +1336,16 @@ cartContent.addEventListener("click", (event) => {
   const row = button.closest("[data-cart-index]");
   const line = row ? cart[Number(row.dataset.cartIndex)] : null;
 
+  // O carrinho é redesenhado a cada mudança (saveCart); sem devolver o foco, quem usa o teclado "cai" no topo da página.
   if (button.dataset.cartQty && line) {
+    const rowIndex = cart.indexOf(line);
     line.qty = Math.min(MAX_QTY, Math.max(1, line.qty + Number(button.dataset.cartQty)));
     saveCart();
+    cartContent.querySelector(`[data-cart-index="${rowIndex}"] [data-cart-qty="${button.dataset.cartQty}"]`)?.focus(); // mesmo botão (+ ou −)
   } else if (button.hasAttribute("data-cart-remove") && line) {
     cart.splice(cart.indexOf(line), 1);
     saveCart();
+    (cartContent.querySelector("[data-cart-remove]") || cartContent.querySelector("[data-cart-shop]"))?.focus(); // próximo "Remover" ou, se esvaziou, "Ver produtos"
   } else if (button.hasAttribute("data-cart-clear")) {
     cart = [];
     saveCart();
@@ -1280,7 +1360,8 @@ cartContent.addEventListener("click", (event) => {
 cartContent.addEventListener("change", (event) => {
   const select = event.target.closest("select[data-cart-size]");
   if (!select) return;
-  const line = cart[Number(select.closest("[data-cart-index]").dataset.cartIndex)];
+  const rowIndex = Number(select.closest("[data-cart-index]").dataset.cartIndex);
+  const line = cart[rowIndex];
   line.size = select.value;
   const twin = cart.find((item) => item !== line && item.name === line.name && item.size === line.size);
   if (twin) {
@@ -1288,6 +1369,8 @@ cartContent.addEventListener("change", (event) => {
     cart.splice(cart.indexOf(line), 1);
   }
   saveCart();
+  // Devolve o foco ao seletor de tamanho (a linha pode ter se fundido com outra; nesse caso foca o seletor que sobrou na mesma posição)
+  (cartContent.querySelector(`[data-cart-index="${rowIndex}"] select`) || cartContent.querySelector("select[data-cart-size]"))?.focus();
 });
 
 // CEP: aplica a máscara e guarda o valor (sem redesenhar, para não perder o foco ao digitar).
@@ -1342,8 +1425,17 @@ searchInput.addEventListener("input", () => {
   }
 });
 
-// Estado inicial ao carregar a página: começa na view "Quem Somos"
-showView("quem-somos");
+// Botão voltar/avançar do navegador (ou um endereço alterado à mão): monta a tela do novo endereço
+window.addEventListener("hashchange", () => {
+  const route = readRouteFromUrl();
+  if (canonicalRoute(route) === canonicalRoute(currentRoute)) return; // foi o próprio site que mudou o hash
+  closeCheckoutModal(); // se a tela de finalização estava aberta, ela não deve ficar por cima da nova tela
+  applyRoute(route);
+});
+
+// Estado inicial ao carregar a página: abre a tela indicada no endereço (um link de produto, por exemplo)
+// ou, sem hash, a view "Quem Somos"
+applyRoute(readRouteFromUrl());
 
 // ================================= STEP 10: Menu hambúrguer (mobile) =================================
 // Em telas até 900px a barra lateral vira uma barra no topo e o menu (busca + seções) fica escondido

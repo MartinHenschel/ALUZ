@@ -1,0 +1,169 @@
+/**
+ * ALUZ — Dados da loja (js/data.js)
+ *
+ * Este é o arquivo que você edita no dia a dia: número do WhatsApp, informações da loja
+ * (Instagram, pagamento, envio, trocas), tabela de frete e a lista de produtos.
+ * A lógica do site (navegação, catálogo, carrinho, pedido) fica em js/app.js.
+ *
+ * Importante: este arquivo precisa ser carregado ANTES de js/app.js (ver index.html).
+ *
+ * Para cadastrar uma peça nova, adicione um objeto em `products` (veja o tipo `Product` abaixo)
+ * e coloque as fotos na pasta `fotos/`.
+ */
+
+// Número de WhatsApp da loja, no formato internacional (55 = Brasil, 47 = DDD) e sem símbolos.
+// É usado para montar o link wa.me com o pedido do carrinho em getOrderLink().
+const WHATSAPP_NUMBER = "5547989288039";
+
+// Informações da loja exibidas na barra lateral e na view "Informações".
+// Preencha os campos abaixo; o que ficar vazio simplesmente não aparece no site.
+const SITE_INFO = {
+  instagram : "aluzlab",   // usuário do Instagram, com ou sem @ (ex.: "aluz.streetwear") -> aparece um botão "Instagram"
+  payment   : [],   // formas de pagamento (ex.: ["Pix", "Cartão de crédito em até 3x"]) -> bloco "Pagamento"
+  shipping  : "",   // texto extra sobre o envio (ex.: "Enviamos para todo o Brasil pelos Correios.") -> aparece no bloco "Envio e prazo", acima da tabela de frete por região (que vem de SHIPPING)
+  returns   : "",   // política de trocas e devoluções (aceita "\n" para quebrar linha) -> bloco "Trocas e devoluções"
+  email     : "",   // e-mail da loja (ex.: "contato@aluz.com.br") -> aparece um botão "E-mail" nos contatos
+  faq       : []    // perguntas frequentes, uma por item: { q: "Pergunta?", a: "Resposta." } -> bloco "Perguntas frequentes"
+                    // ex.: [{ q: "Quanto tempo leva a entrega?", a: "De 2 a 14 dias úteis, conforme a região." }]
+};
+
+// ---------------------------------- Frete (calculado pelo CEP do cliente) ----------------------------------
+// O CEP é consultado no ViaCEP (serviço gratuito) para descobrir cidade e estado; o valor vem desta tabela, por região.
+// ATENÇÃO: os valores abaixo são EXEMPLOS. Troque pelos preços que você realmente paga/cobra nos Correios ou transportadora.
+const SHIPPING = {
+  originUF : "SC",   // estado de onde a ALUZ envia (usa a linha "mesmoEstado")
+  freeAbove: 0,      // frete grátis para compras a partir deste valor em R$ (0 = nunca é grátis). Ex.: 300
+  rates: {
+    mesmoEstado: { price: 18, days: "2 a 4 dias úteis" },
+    sul        : { price: 25, days: "3 a 6 dias úteis" },
+    sudeste    : { price: 35, days: "4 a 8 dias úteis" },
+    centroOeste: { price: 45, days: "5 a 9 dias úteis" },
+    nordeste   : { price: 55, days: "7 a 12 dias úteis" },
+    norte      : { price: 65, days: "8 a 14 dias úteis" }
+  }
+};
+
+// Região de cada estado (usada para escolher a linha da tabela acima)
+const UF_REGION = {
+  PR: "sul", SC: "sul", RS: "sul",
+  SP: "sudeste", RJ: "sudeste", MG: "sudeste", ES: "sudeste",
+  DF: "centroOeste", GO: "centroOeste", MT: "centroOeste", MS: "centroOeste",
+  BA: "nordeste", SE: "nordeste", AL: "nordeste", PE: "nordeste", PB: "nordeste", RN: "nordeste", CE: "nordeste", PI: "nordeste", MA: "nordeste",
+  AM: "norte", PA: "norte", AC: "norte", RO: "norte", RR: "norte", AP: "norte", TO: "norte"
+};
+
+// Nome por extenso de cada estado (mostrado na tela de finalização)
+const UF_NAMES = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo",
+  GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba",
+  PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul",
+  RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins"
+};
+
+// ================================= Catálogo de produtos =================================
+/**
+ * Estrutura de um produto (todos os campos são strings, exceto `gallery`):
+ *
+ * @typedef  {Object}   Product
+ * @property {string}   name               Nome exibido da peça (também identifica a peça no carrinho e na mensagem do pedido)
+ * @property {string}   [slug]             Identificador usado no endereço do produto (#produto/<slug>); se omitido, é gerado a partir do nome
+ * @property {string}   category           Categoria (ex.: "camiseta", "acessório", "casaco"); também define a classe do desenho placeholder `garment-<categoria>`
+ * @property {string}   color              Cor da peça (aparece na linha de categoria e no rodapé do card)
+ * @property {string}   [price]            Preço já formatado, ou texto como "a informar"; ignorado quando `soldOut` é true (o site mostra "VENDIDO")
+ * @property {boolean}  [soldOut]          Peça vendida: troca o botão de compra por "PEÇA VENDIDA", mostra o selo VENDIDO e esmaece a foto
+ * @property {string}   [image]            Arquivo da foto principal (usada na listagem); sem ela, um desenho placeholder é exibido
+ * @property {string[]} [gallery]          Fotos do detalhe; a primeira é a foto principal e as demais viram miniaturas
+ * @property {string}   [measureImage]     Imagem de referência de medidas (opcional)
+ * @property {Object<string, Object<string, number>>} [measures]  Tabela de medidas em cm, por tamanho e por medida.
+ *                                         Ex.: { P: { largura: 52, altura: 68 }, M: { largura: 56, altura: 72 } }
+ *                                         Cada peça tem as suas (ex.: calça -> { cintura: 38, comprimento: 100 }).
+ *                                         O botão "VER MEDIDAS" aparece se existir `measures` ou `measureImage`.
+ * @property {string}   description        Texto exibido na listagem/detalhe (aceita "\n", pois o CSS usa `white-space: pre-line`)
+ * @property {string}   [measureDescription] Texto de composição/tecido exibido na tela de medidas
+ */
+
+/** @type {Product[]} Lista de peças do catálogo. Para cadastrar um produto novo, basta adicionar um objeto aqui. */
+const products = [
+  {
+    name               : "Camisa polo “EQU1L1BR1UM” V2",
+    category           : "camiseta",
+    color              : "Preto / Branco",
+    price              : "R$ 220,00",
+    image              : "camiseta ying yang.png",
+    gallery            : ["camiseta ying yang.png", "ensaio ft 1.png", "ensaio ft 3.png"],
+    measureImage       : "polo_medidas.png",
+    measures           : {
+      P  : { largura: 52, altura: 68 },
+      M  : { largura: 56, altura: 72 },
+      G  : { largura: 60, altura: 76 },
+      GG : { largura: 64, altura: 80 }
+    },
+    description        : "Conferir Tamanhos Disponíveis",
+    measureDescription : "Camisa feita de malha ponto de Roma com 92% viscose e 7% elastano para um melhor caimento e conforto durante o uso. Patchwork desfiados com estampas em silk-screen na parte frontal e nas costas. Contendo também em toda a camisa costuras duplas para maior resistência e durabilidade. Podendo ocorrer pequenas variações de uma peça para outra."
+  },
+  {
+    name        : "Boné Jeans",
+    category    : "acessório",
+    soldOut     : true,
+    color       : "Jeans",
+    image       : "bone jeans.png",
+    gallery     : ["bone jeans.png", "ensaio ft 2.png"],
+    description : "CADET-CAP UPCYCLING 1/1\nTAM: regulável"
+  },
+  {
+    name     : "Jaqueta Moletom",
+    category : "casaco",
+    color    : "Preto",
+    price    : "a informar",
+    image    : "jaqueta moletom.PNG"
+  }
+];
+
+// ================================= Caminho das imagens e identificadores =================================
+// pasta onde ficam as fotos (mude aqui se renomear a pasta)
+const IMG_DIR = "fotos/";
+
+/**
+ * Prefixa o nome de um arquivo de imagem com a pasta de fotos.
+ *
+ * Mantém valores vazios (undefined/null/"") intactos, para que produtos sem
+ * `measureImage`, por exemplo, continuem sem imagem em vez de virar "fotos/undefined".
+ *
+ * @param {string|undefined} file - Nome do arquivo (ex.: "bone jeans.png")
+ * @returns {string|undefined} Caminho completo (ex.: "fotos/bone jeans.png") ou o próprio valor vazio
+ */
+const withDir = (file) => (file ? IMG_DIR + file : file);
+
+// Normaliza todos os produtos uma única vez na carga da página:
+// troca os nomes de arquivo por caminhos completos (image, measureImage e cada item de gallery).
+products.forEach((product) => {
+  product.image = withDir(product.image);
+  product.measureImage = withDir(product.measureImage);
+  if (product.gallery) product.gallery = product.gallery.map(withDir);
+});
+
+/**
+ * Transforma um texto em identificador para endereço: minúsculas, sem acentos e com hífens.
+ * Ex.: "Camisa polo “EQU1L1BR1UM” V2" -> "camisa-polo-equ1l1br1um-v2"
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+const slugify = (text) =>
+  String(text)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+// Cada produto recebe um `slug` (o que foi escrito à mão ou o gerado a partir do nome).
+// Ele forma o endereço da peça e precisa ser único; se duas peças gerarem o mesmo, o aviso aparece no console.
+const usedSlugs = new Set();
+products.forEach((product) => {
+  product.slug = product.slug || slugify(product.name);
+  if (usedSlugs.has(product.slug)) {
+    console.warn(`[ALUZ] Dois produtos com o mesmo slug "${product.slug}": defina um slug diferente em um deles.`);
+  }
+  usedSlugs.add(product.slug);
+});

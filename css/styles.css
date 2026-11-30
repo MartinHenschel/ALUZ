@@ -4,7 +4,7 @@
  * Estilos de todo o site da ALUZ (streetwear underground): layout com barra lateral fixa,
  * view "Quem Somos", catálogo de produtos, detalhe/medidas, ensaio de fotos e a intro animada.
  * O visual final é preto e branco com estética punk/skate (bordas tracejadas, sombras duras,
- * títulos inclinados em Impact).
+ * títulos inclinados em Anton, uma fonte web hospedada em fonts/).
  *
  * Como o arquivo está organizado (ordem de cima para baixo):
  *  - Variáveis, reset e layout geral (app-shell + barra lateral + área principal)
@@ -19,21 +19,21 @@
  *  - Estilizar os componentes gerados por index.html e por script.js (innerHTML)
  *  - Garantir responsividade e respeitar prefers-reduced-motion na intro
  *
- * Atenção: vários blocos (marcados como "LEGADO") não são referenciados hoje por index.html
- * nem por script.js. Foram mantidos de propósito (nada foi removido), mas não afetam a página.
+ * Observação: os blocos antigos que não eram usados por index.html nem por script.js (menu em pílulas, feed,
+ * modo claro, layout "hero" etc.) foram removidos na limpeza do código.
  */
 
 /* ===================================== SEÇÃO 1: Variáveis globais =====================================
-   --navy / --navy-deep : fundos escuros (apesar do nome, hoje são quase pretos)
+   --black              : fundo escuro (quase preto)
    --panel              : fundo da barra lateral
    --line               : cor das linhas divisórias
    --text / --muted     : cor do texto principal e do texto secundário
    --sidebar-width      : largura da barra lateral (reduzida em telas menores, ver media queries)
    --header-height      : altura de um cabeçalho superior (0px = não há cabeçalho hoje)
    ====================================================================================================== */
+
 :root {
-  --navy: #0a0a0a;
-  --navy-deep: #050505;
+  --black: #0a0a0a;
   --panel: #101010;
   --line: rgba(255, 255, 255, 0.16);
   --text: #f4f1e8;
@@ -42,10 +42,47 @@
   --header-height: 0px;
 }
 
+/* Fonte dos títulos: Anton (licença OFL, ver fonts/OFL.txt), hospedada junto com o site.
+   font-display: swap mostra o texto na hora com a fonte reserva e troca quando a Anton termina de carregar.
+   O intervalo de pesos impede o navegador de engrossar a Anton (que já é pesada) com negrito falso. */
+@font-face {
+  font-family: "Anton";
+  src: url("../fonts/anton-latin-400.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ===================================== SEÇÃO 2: Reset e base ===================================== */
+
 /* border-box: padding e borda entram na largura declarada, o que simplifica o cálculo dos layouts */
 * {
   box-sizing: border-box;
+}
+
+/* Foco do teclado: contorno visível em qualquer link, botão ou campo (só aparece ao navegar com Tab, não em cliques de mouse).
+   :where() mantém a especificidade em zero, então regras mais específicas (como o campo de busca) continuam valendo. */
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Texto presente na página (para leitores de tela e buscadores), mas fora da vista */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Títulos que recebem foco por script (ao abrir um produto) não precisam de contorno: o foco ali serve ao leitor de tela */
+[tabindex="-1"]:focus {
+  outline: none;
 }
 
 /* Página sem rolagem global (overflow: hidden): quem rola são as views internas (catálogo, ensaio) */
@@ -73,6 +110,7 @@ button {
 
 /* ===================================== SEÇÃO 3: Layout principal =====================================
    Grade de duas colunas: barra lateral (largura fixa) + área principal (ocupa o resto). Altura = tela inteira. */
+
 .app-shell {
   display: grid;
   grid-template-columns: var(--sidebar-width) 1fr;
@@ -82,6 +120,7 @@ button {
 }
 
 /* ===================================== SEÇÃO 4: Barra lateral ===================================== */
+
 /* Barra lateral: fica acima da área principal (z-index) para projetar sua sombra sobre ela */
 .sidebar {
   position: relative;
@@ -184,80 +223,8 @@ button {
   display: contents;
 }
 
-/* ------------------------------ LEGADO: menu em "pílulas" e lista de feed ------------------------------
-   .primary-menu, .menu-pill, .section-heading, .section-chevron e .feed-list pertenciam a uma versão
-   anterior da barra lateral. Não são usados por index.html/script.js no momento. Mantidos sem alteração. */
-.primary-menu {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 8px 6px;
-  padding: 14px 20px 11px;
-  border-bottom: 1px solid var(--line);
-}
-
-.menu-pill {
-  height: 27px;
-  border: 0;
-  border-radius: 999px;
-  background: #11142c;
-  color: #e8e8ed;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: 0.18s ease;
-}
-
-.menu-pill:hover,
-.menu-pill.active {
-  background: #ecece8;
-  color: #090b24;
-}
-
-.section-heading {
-  width: 100%;
-  height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 20px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-  color: #dcdde5;
-  font-size: 11px;
-  font-weight: 800;
-  text-align: left;
-  cursor: pointer;
-}
-
-.section-chevron {
-  transform: rotate(90deg);
-  color: #777b96;
-  font-size: 14px;
-  transition: transform 0.18s ease;
-}
-
-.section-heading.closed .section-chevron {
-  transform: rotate(0deg);
-}
-
-.feed-list {
-  height: calc(100vh - 270px);
-  height: calc(100dvh - 270px);
-  max-height: 465px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #20244a transparent;
-  transition: height 0.2s ease, opacity 0.2s ease;
-}
-
-.feed-list.collapsed {
-  height: 0;
-  opacity: 0;
-  overflow: hidden;
-}
-
 /* ------------------------------ Navegação por seções (em uso) ------------------------------ */
+
 /* Contêiner do <nav> com os três botões de seção */
 .sidebar-sections {
   border-bottom: 1px solid var(--line);
@@ -285,147 +252,15 @@ button {
   color: #090b24;
 }
 
-/* ------------------------------ LEGADO: itens de feed e botão de app ------------------------------
-   .feed-item, .thumb*, .feed-copy, .feed-time, .app-download, .phone-icon e .download-copy
-   não aparecem no HTML atual. Mantidos sem alteração. */
-.feed-item {
-  width: 100%;
-  height: 62px;
-  display: grid;
-  grid-template-columns: 34px 1fr 24px;
-  align-items: center;
-  gap: 9px;
-  padding: 7px 10px 7px 20px;
-  border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.035);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.feed-item:hover {
-  background: rgba(255, 255, 255, 0.035);
-}
-
-.thumb {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 3px;
-  color: #fff;
-  font-family: "Arial Black", Impact, sans-serif;
-  font-size: 10px;
-  font-style: italic;
-}
-
-.thumb-luz {
-  background: #323743;
-  color: #f4f4ef;
-}
-
-.thumb img {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  object-fit: cover;
-}
-
-.thumb-red {
-  background: #9e1515;
-}
-
-.thumb-white {
-  background: #e9e9e4;
-  color: #111;
-}
-
-.thumb-gray {
-  background: #676d79;
-}
-
-.thumb-black {
-  background: #0c0d10;
-}
-
-.feed-copy {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.feed-copy strong {
-  color: #ececf0;
-  font-size: 10.5px;
-  line-height: 1;
-}
-
-.feed-copy small {
-  color: #777b96;
-  font-size: 9.5px;
-  line-height: 1;
-}
-
-.feed-time {
-  color: #878b9f;
-  font-size: 9px;
-  text-align: right;
-}
-
-.app-download {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  height: 70px;
-  display: grid;
-  grid-template-columns: 34px 1fr;
-  align-items: center;
-  gap: 9px;
-  padding: 0 20px;
-  border: 0;
-  border-top: 1px solid var(--line);
-  background: var(--panel);
-  text-align: left;
-  cursor: pointer;
-}
-
-.phone-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid #313650;
-  border-radius: 5px;
-  color: #9da2bd;
-  font-size: 22px;
-  transform: rotate(4deg);
-}
-
-.download-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.download-copy strong {
-  font-size: 11px;
-}
-
-.download-copy small {
-  color: #777b96;
-  font-size: 9px;
-}
-
 /* ===================================== SEÇÃO 5: Área principal ===================================== */
+
 /* Coluna da direita; position: relative serve de referência para a moldura tracejada (::before/::after) */
 .main-area {
   position: relative;
   min-width: 0;
   height: 100vh;
   height: 100dvh;
-  background: var(--navy);
+  background: var(--black);
 }
 
 /* Moldura decorativa dupla (duas bordas tracejadas, uma dentro da outra) desenhada sobre o conteúdo.
@@ -448,69 +283,6 @@ button {
   border-color: rgba(244, 241, 232, 0.58);
 }
 
-/* ------------------------------ LEGADO: barra superior e alternador de tema ------------------------------
-   .topbar, .theme-label, .theme-toggle, .theme-button e .topnav não existem no HTML atual. Mantidos sem alteração. */
-.topbar {
-  height: var(--header-height);
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-end;
-  padding: 22px 34px 0 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-}
-
-.theme-label {
-  margin: 8px 9px 0 0;
-  color: #aeb1c2;
-  font-size: 10px;
-}
-
-.theme-toggle {
-  display: flex;
-  height: 34px;
-  padding: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 999px;
-  background: #070930;
-}
-
-.theme-button {
-  min-width: 55px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: #dfe0e7;
-  font-size: 10px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.theme-button.active {
-  background: #efefeb;
-  color: #111326;
-}
-
-.topnav {
-  display: flex;
-  align-items: center;
-  height: 34px;
-  margin-left: 22px;
-  gap: 28px;
-}
-
-.topnav button {
-  border: 0;
-  background: transparent;
-  color: #e1e2e8;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.topnav button:hover {
-  color: #fff;
-}
-
 /* Regra essencial: garante que elementos com o atributo `hidden` realmente sumam, mesmo quando outras
    regras definem `display` (grid, flex...). script.js usa `hidden` para alternar as views. */
 [hidden] {
@@ -518,6 +290,7 @@ button {
 }
 
 /* ===================================== SEÇÃO 6: View "Quem Somos" ===================================== */
+
 /* Tela de apresentação da marca; ocupa toda a altura disponível, sem rolagem */
 .about-view {
   height: calc(100vh - var(--header-height));
@@ -580,50 +353,8 @@ button {
   font-weight: 800;
 }
 
-/* LEGADO: painel lateral com marca (não existe no HTML atual) */
-.about-mark {
-  display: grid;
-  place-items: center;
-  background: #f0f0ec;
-  color: #080c34;
-  overflow: hidden;
-}
-
-.about-mark img {
-  width: 70%;
-  max-width: 500px;
-  height: auto;
-  object-fit: contain;
-}
-
-/* LEGADO: view "Projetos" (.projects-view, .projects-heading, .projects-empty) — não existe no HTML atual. */
-.projects-view {
-  height: calc(100vh - var(--header-height));
-  height: calc(100dvh - var(--header-height));
-  padding: 44px 50px;
-}
-
-.projects-heading {
-  min-height: 150px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.projects-heading h1 {
-  margin: 32px 0 0;
-  font-size: clamp(50px, 5.5vw, 82px);
-  line-height: 0.9;
-  letter-spacing: -5px;
-  font-weight: 400;
-}
-
-.projects-empty {
-  margin: 45px 0;
-  color: #aeb1c2;
-  font-size: 12px;
-  text-transform: uppercase;
-}
-
 /* ===================================== SEÇÃO 6.1: View "Informações" e contato da barra lateral ===================================== */
+
 /* Contato fixo no fim da barra lateral (no celular vira o último item do painel do menu; ver media query de 900px) */
 .sidebar-contact {
   position: absolute;
@@ -694,7 +425,7 @@ button {
 
 .info-heading h1 {
   margin: 12px 0 0;
-  font-family: Impact, "Arial Black", sans-serif;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-size: clamp(42px, 4.5vw, 60px);
   font-weight: 400;
   line-height: 1;
@@ -719,7 +450,7 @@ button {
 
 .info-block h2 {
   margin: 0 0 12px;
-  font-family: Impact, "Arial Black", sans-serif;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-size: 20px;
   font-weight: 400;
   letter-spacing: 0.5px;
@@ -745,7 +476,81 @@ button {
   margin-top: 6px;
 }
 
+/* Bloco que ocupa a largura toda da grade (usado pelas perguntas frequentes) */
+.info-block-wide {
+  grid-column: 1 / -1;
+}
+
+/* Frete e prazo por região: nome à esquerda, valor e prazo à direita */
+.info-block .ship-list {
+  padding-left: 0;
+  list-style: none;
+}
+
+/* Duas linhas fixas por região (nome em cima, valor e prazo embaixo): o alinhamento fica igual em qualquer largura */
+.ship-list li {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ship-list li:first-child {
+  border-top: 0;
+}
+
+.ship-list strong {
+  display: block;
+  margin-top: 2px;
+  font-weight: 700;
+}
+
+.info-block .info-note {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Perguntas frequentes: lista que abre e fecha (<details>), com "+" / "−" no lugar da setinha padrão */
+.faq-item {
+  border-top: 1px solid var(--line);
+}
+
+.faq-item:first-of-type {
+  border-top: 0;
+}
+
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary::after {
+  content: "+";
+  flex: none;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.faq-item[open] summary::after {
+  content: "−";
+}
+
+.faq-item p {
+  padding-bottom: 14px;
+}
+
 /* ===================================== SEÇÃO 7: View "Ensaio de Fotos" ===================================== */
+
 /* Esta view rola na vertical (overflow-y: auto) quando as fotos passam da altura da tela */
 .photoshoot-view {
   height: calc(100vh - var(--header-height));
@@ -786,38 +591,6 @@ button {
   padding-top: 16px;
 }
 
-/* LEGADO: quadro vazio com um "X" desenhado por duas linhas cruzadas (::before/::after) — placeholder de foto */
-.photoshoot-placeholder {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #ecece7;
-  color: #080c34;
-}
-
-.photoshoot-placeholder::before,
-.photoshoot-placeholder::after {
-  content: "";
-  position: absolute;
-  width: 46%;
-  height: 1px;
-  background: rgba(8, 12, 52, 0.18);
-  transform: rotate(45deg);
-}
-
-.photoshoot-placeholder::after {
-  transform: rotate(-45deg);
-}
-
-.photoshoot-placeholder span {
-  position: relative;
-  z-index: 1;
-  font-size: 12px;
-  font-weight: 800;
-}
-
 /* Cada foto do ensaio: proporção 4:3 e imagem preenchendo o quadro (object-fit: cover) */
 .photoshoot-item {
   position: relative;
@@ -851,6 +624,7 @@ button {
 }
 
 /* ===================================== SEÇÃO 8: View "Produtos" (catálogo) ===================================== */
+
 /* Contêiner do catálogo: rola na vertical; a barra de rolagem fina e discreta (scrollbar-*) combina com o tema escuro */
 .catalog {
   height: calc(100vh - var(--header-height));
@@ -903,10 +677,10 @@ button {
 /* Impact em caixa alta, levemente inclinado (skewX) e com sombra dura — identidade visual punk */
 .measure-heading h1 {
   margin: 0;
-  font-family: Impact, "Arial Black", sans-serif;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-size: clamp(38px, 4vw, 64px);
   line-height: 0.9;
-  letter-spacing: -3px;
+  letter-spacing: -1px;
   text-transform: uppercase;
   transform: skewX(-5deg);
   text-shadow: 3px 3px 0 #3b3b3b;
@@ -941,34 +715,6 @@ button {
   color: #c9cad3;
   font-size: 11px;
   font-weight: 700;
-}
-
-/* LEGADO: barra de filtros por categoria (.catalog-toolbar / .filter-button) — substituída pela busca na barra lateral. */
-.catalog-toolbar {
-  display: flex;
-  gap: 8px;
-  padding: 18px 0 20px;
-  overflow-x: auto;
-}
-
-.filter-button {
-  flex: 0 0 auto;
-  height: 32px;
-  padding: 0 16px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  background: transparent;
-  color: #e6e6eb;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.filter-button:hover,
-.filter-button.active {
-  border-color: #efefeb;
-  background: #efefeb;
-  color: #101326;
 }
 
 /* ------------------------------ Lista de produtos ------------------------------
@@ -1037,10 +783,10 @@ button {
   max-width: 470px;
   margin: 0 0 10px;
   color: #f4f1e8;
-  font-family: Impact, "Arial Black", sans-serif;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-size: clamp(22px, 2.3vw, 34px);
   line-height: 0.95;
-  letter-spacing: -2px;
+  letter-spacing: -0.5px;
   text-transform: uppercase;
 }
 
@@ -1069,7 +815,7 @@ button {
   border-radius: 999px;
   background: transparent;
   color: #f4f1e8;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -1111,7 +857,7 @@ button {
   border: 1px solid #25d366;
   border-radius: 999px;
   color: #25d366;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   text-decoration: none;
 }
@@ -1142,7 +888,7 @@ button {
   padding: 5px 10px;
   background: #080808;
   color: #f4f1e8;
-  font-family: Impact, "Arial Black", sans-serif;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-size: 13px;
   letter-spacing: 1px;
   line-height: 1;
@@ -1153,37 +899,6 @@ button {
 .detail-image.is-sold-out img {
   opacity: 0.6;
   filter: grayscale(1);
-}
-
-/* ------------------------------ LEGADO: cards em grade ------------------------------
-   .product-card, .product-image, .product-info, .product-copy e .product-price eram usados na grade antiga
-   (script.js hoje gera .product-listing). Mantidos sem alteração. */
-.product-card {
-  min-width: 0;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: rgba(4, 7, 29, 0.28);
-  cursor: pointer;
-  transition: transform 0.18s ease, border-color 0.18s ease;
-}
-
-.product-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(255, 255, 255, 0.24);
-}
-
-.product-image {
-  height: 230px;
-  display: grid;
-  place-items: center;
-  background: #f0f0ec;
-  overflow: hidden;
-}
-
-.product-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center;
 }
 
 /* ------------------------------ Placeholder de peça (desenho CSS) ------------------------------
@@ -1261,58 +976,17 @@ button {
   position: absolute;
   inset: 42% 10% auto;
   color: #f5f5ef;
-  font-family: "Arial Black", Impact, sans-serif;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-size: clamp(14px, 1.5vw, 24px);
   font-style: italic;
   font-weight: 900;
   text-align: center;
-  letter-spacing: -2px;
+  letter-spacing: -1px;
 }
 
 .garment-polo .garment-label,
 .garment-polo + .garment-label {
   color: #191c25;
-}
-
-/* LEGADO: texto dos cards da grade antiga (.product-info / .product-copy / .product-price). */
-.product-info {
-  min-height: 82px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: start;
-  gap: 8px;
-  padding: 13px 12px;
-}
-
-.product-copy {
-  min-width: 0;
-}
-
-.product-copy strong,
-.product-copy small {
-  display: block;
-}
-
-.product-copy strong {
-  margin-bottom: 6px;
-  overflow: hidden;
-  color: #f2f2ed;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.product-copy small {
-  color: #9296ad;
-  font-size: 9.5px;
-  text-transform: uppercase;
-}
-
-.product-price {
-  color: #f2f2ed;
-  font-size: 11px;
-  font-weight: 800;
-  white-space: nowrap;
 }
 
 /* Mensagem "Nenhuma peça encontrada." exibida quando a busca não retorna resultados */
@@ -1325,6 +999,7 @@ button {
 }
 
 /* ===================================== SEÇÃO 9: Detalhe do produto e medidas ===================================== */
+
 /* Painel de duas colunas (foto ~58% + informações). Começa oculto; a classe .visible (adicionada por JS) ativa o display: grid */
 .product-detail {
   min-height: 520px;
@@ -1425,7 +1100,7 @@ button {
   border-radius: 999px;
   background: transparent;
   color: #f2f2ed;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1497,9 +1172,9 @@ button {
 /* Letra do tamanho (P, M, G, GG) em destaque */
 .measure-table span {
   margin-bottom: 2px;
-  font-family: Impact, "Arial Black", sans-serif;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-size: 20px;
-  letter-spacing: -1px;
+  letter-spacing: 0;
 }
 
 .measure-table strong {
@@ -1508,33 +1183,13 @@ button {
   line-height: 1.3;
 }
 
-/* ------------------------------ LEGADO: modo claro (body.light-mode) ------------------------------
-   Nenhum elemento ativa a classe .light-mode hoje (não há alternador de tema no HTML). Regras mantidas sem alteração. */
-body.light-mode .catalog-heading,
-body.light-mode .filter-button,
-body.light-mode .product-card {
-  border-color: rgba(0, 0, 0, 0.12);
-}
-
-body.light-mode .catalog-heading h1,
-body.light-mode .catalog-count,
-body.light-mode .filter-button,
-body.light-mode .product-copy strong,
-body.light-mode .product-price {
-  color: #171927;
-}
-
-body.light-mode .filter-button:hover,
-body.light-mode .filter-button.active {
-  background: #171927;
-  color: #fff;
-}
-
 /* ===================================== SEÇÃO 10: Tema preto e branco (punk / skate) =====================================
    Este bloco vem DEPOIS das regras acima e as SOBRESCREVE (mesma especificidade -> vence a última declarada).
    Por isso, para entender a aparência final de um componente, leia também o que está aqui.
    ======================================================================================================================== */
+
 /* Black-and-white punk skate direction */
+
 /* Fundo preto com textura sutil: pontinhos (radial-gradient) + uma linha diagonal quase invisível */
 body {
   background-color: #080808;
@@ -1545,8 +1200,7 @@ body {
 }
 
 /* Barra lateral em cinza quase preto, com bordas brancas translúcidas */
-.sidebar,
-.app-download {
+.sidebar {
   background: #101010;
   border-color: rgba(255, 255, 255, 0.16);
 }
@@ -1562,24 +1216,20 @@ body {
 
 /* Todas as linhas divisórias passam a ter a mesma cor translúcida */
 .search-row,
-.primary-menu,
 .sidebar-sections,
 .about-copy,
 .catalog-heading,
-.projects-heading,
 .photoshoot-heading {
   border-color: rgba(255, 255, 255, 0.18);
 }
 
 .catalog-heading,
-.projects-heading,
 .photoshoot-heading {
   position: relative;
 }
 
 /* Linha tracejada decorativa sob os cabeçalhos: gradiente repetido com 9px de traço e 8px de vão */
 .catalog-heading::after,
-.projects-heading::after,
 .photoshoot-heading::after {
   content: "";
   position: absolute;
@@ -1596,9 +1246,7 @@ body {
 }
 
 /* Botões do menu: sem cantos arredondados, texto em caixa alta e fundo transparente */
-.menu-pill,
-.side-section-button,
-.section-heading {
+.side-section-button {
   border-radius: 0;
   background: transparent;
   color: #f4f1e8;
@@ -1606,40 +1254,24 @@ body {
   letter-spacing: 0.35px;
 }
 
-.menu-pill {
-  border: 1px solid rgba(255, 255, 255, 0.22);
-}
-
-.menu-pill:hover,
-.menu-pill.active,
 .side-section-button:hover,
 .side-section-button.active {
   background: #f4f1e8;
   color: #090909;
 }
 
-.feed-item {
-  border-bottom-color: rgba(255, 255, 255, 0.12);
-}
-
-.feed-item:hover {
-  background: #1d1d1d;
-}
-
 /* Fonte de impacto (Impact) para títulos e textos de destaque */
 .eyebrow,
 .catalog-heading h1,
-.projects-heading h1,
 .photoshoot-heading h1,
 .about-copy h1 {
-  font-family: Impact, "Arial Black", sans-serif;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-weight: 900;
   text-transform: uppercase;
 }
 
 /* Efeito "cartaz": texto inclinado (skewX) com sombra dura deslocada (3px 3px sem blur) */
 .catalog-heading h1,
-.projects-heading h1,
 .photoshoot-heading h1,
 .about-copy h1 {
   transform: skewX(-5deg);
@@ -1651,29 +1283,11 @@ body {
   color: #f4f1e8;
 }
 
-.about-lede,
-.projects-empty,
-.product-copy strong,
-.product-price {
+.about-lede {
   color: #f4f1e8;
 }
 
-.about-mark {
-  background: #f4f1e8;
-  border-left: 9px solid #080808;
-}
-
-.about-mark img {
-  filter: grayscale(1) contrast(1.3);
-}
-
-.about-mark {
-  background: #080808;
-  border-left-color: #080808;
-}
-
 /* Cantos retos e sombra dura branca deslocada (5px 5px) — visual de colagem/zine */
-.product-card,
 .product-detail,
 .photoshoot-item {
   border-radius: 0;
@@ -1681,12 +1295,6 @@ body {
   box-shadow: 5px 5px 0 rgba(255, 255, 255, 0.12);
 }
 
-.product-card:hover {
-  transform: translate(-3px, -3px) rotate(-0.5deg);
-  border-color: #f4f1e8;
-}
-
-.product-image,
 .detail-image {
   background: #e8e5dc;
 }
@@ -1710,23 +1318,8 @@ body {
   background: #080808;
 }
 
-/* Ajustes do modo claro (LEGADO — a classe .light-mode não é aplicada hoje) */
-body.light-mode .product-card {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-body.light-mode .product-detail {
-  border-color: rgba(0, 0, 0, 0.12);
-  background: rgba(255, 255, 255, 0.3);
-}
-
-body.light-mode .detail-back,
-body.light-mode .detail-info h2,
-body.light-mode .detail-meta {
-  color: #171927;
-}
-
 /* ===================================== SEÇÃO 11: Responsividade ===================================== */
+
 /* Telas até 1180px */
 @media (max-width: 1180px) {
   .product-grid {
@@ -1981,7 +1574,7 @@ body.light-mode .detail-meta {
 
   .listing-info h2 {
     font-size: clamp(18px, 5vw, 28px);
-    letter-spacing: -1px;
+    letter-spacing: 0;
   }
 
   .product-description {
@@ -2036,7 +1629,7 @@ body.light-mode .detail-meta {
 
   .measure-heading h1 {
     font-size: clamp(26px, 8vw, 38px);
-    letter-spacing: -2px;
+    letter-spacing: -0.5px;
   }
 
   .measure-table strong {
@@ -2107,25 +1700,6 @@ body.light-mode .detail-meta {
   }
 }
 
-/* ===================================== LEGADO: layout antigo da home (hero) =====================================
-   .hero, .story-copy, .eyebrow (esta ainda é usada), .lede, .story-meta, .shirt-wrap, .shirt e o modo claro (:root da
-   body.light-mode) pertenciam à página inicial anterior. Não são usados pelo HTML atual; mantidos sem alteração.
-   ================================================================================================================ */
-.hero {
-  height: calc(100vh - var(--header-height));
-  height: calc(100dvh - var(--header-height));
-  display: grid;
-  grid-template-columns: 60% 40%;
-  padding: 0 86px 0 50px;
-  border-top: 1px solid rgba(255, 255, 255, 0.015);
-}
-
-.story-copy {
-  position: relative;
-  min-width: 0;
-  padding-top: 26px;
-}
-
 /* ATENÇÃO: .eyebrow É usado hoje (texto "ALUZ / STREETWEAR UNDERGROUND" em Quem Somos) */
 .eyebrow {
   margin: 0 0 12px;
@@ -2135,134 +1709,8 @@ body.light-mode .detail-meta {
   letter-spacing: 0.2px;
 }
 
-.story-copy h1 {
-  max-width: 650px;
-  margin: 0;
-  color: #f7f7f3;
-  font-size: clamp(39px, 3.15vw, 58px);
-  line-height: 0.98;
-  letter-spacing: -2.5px;
-  font-weight: 400;
-}
-
-.lede {
-  position: relative;
-  max-width: 720px;
-  margin: 58px 0 0;
-  color: #f2f2ed;
-  font-size: clamp(11px, 1.05vw, 15px);
-  line-height: 1.08;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.lede::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -18px;
-  width: 100%;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.story-meta {
-  position: absolute;
-  bottom: 146px;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  color: #f1f1ed;
-  font-size: 10.5px;
-  line-height: 1.25;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.product-card {
-  align-self: start;
-  height: min(545px, calc(100vh - 186px));
-  height: min(545px, calc(100dvh - 186px));
-  min-height: 430px;
-  margin-top: 0;
-  display: grid;
-  place-items: center;
-  background: #f3f3ef;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  overflow: hidden;
-}
-
-.shirt-wrap {
-  width: 92%;
-  max-width: 530px;
-  aspect-ratio: 560 / 430;
-  display: grid;
-  place-items: center;
-}
-
-.shirt {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-/* Variáveis do modo claro (LEGADO) */
-body.light-mode {
-  --panel: #ecece7;
-  --line: rgba(0, 0, 0, 0.09);
-  --text: #15172b;
-  --navy: #f2f2ed;
-  --navy-deep: #e5e5df;
-  background: #e5e5df;
-}
-
-body.light-mode .sidebar,
-body.light-mode .app-download,
-body.light-mode .main-area {
-  background: var(--navy);
-}
-
-body.light-mode .brand,
-body.light-mode .search-row,
-body.light-mode .side-section-button,
-body.light-mode .section-heading,
-body.light-mode .feed-copy strong,
-body.light-mode .eyebrow,
-body.light-mode .story-copy h1,
-body.light-mode .lede,
-body.light-mode .story-meta,
-body.light-mode .topnav button,
-body.light-mode .menu-pill {
-  color: #171927;
-}
-
-body.light-mode .menu-pill.active,
-body.light-mode .menu-pill:hover {
-  background: #171927;
-  color: #fff;
-}
-
-/* Ajustes de altura para o layout antigo (.hero) em telas baixas (LEGADO) */
-@media (max-height: 760px) {
-  .hero {
-    padding-right: 70px;
-  }
-
-  .lede {
-    margin-top: 42px;
-  }
-
-  .story-meta {
-    bottom: 94px;
-  }
-
-  .product-card {
-    height: calc(100vh - 130px);
-    height: calc(100dvh - 130px);
-  }
-}
-
 /* ===== Intro: escuro -> clarão de farol -> logo -> site ===== */
+
 /* Camada que cobre a tela inteira (position: fixed, z-index altíssimo). Fundo preto; clicar nela pula a intro */
 #intro {
   position: fixed;
@@ -2284,6 +1732,7 @@ body.light-mode .menu-pill:hover {
 }
 
 /* brilho que vem de longe e cresce, tipo farol se aproximando */
+
 /* Sequência da intro: 1) .intro-glow cresce (0.4s) -> 2) .intro-flash estoura (1.2s) -> 3) .intro-logo surge (2.2s) -> 4) .intro-skip aparece (2.4s) */
 .intro-glow {
   position: absolute;
@@ -2429,7 +1878,7 @@ body.light-mode .menu-pill:hover {
   padding: 0 13px;
   border: 1px solid #f4f1e8;
   border-radius: 999px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -2606,7 +2055,7 @@ body.light-mode .menu-pill:hover {
 
 .cart-item-info h2 {
   margin: 0;
-  font-family: Impact, "Arial Black", sans-serif;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-size: 20px;
   font-weight: 400;
   letter-spacing: 0.5px;
@@ -2624,8 +2073,7 @@ body.light-mode .menu-pill:hover {
   text-transform: uppercase;
 }
 
-.cart-size select,
-.cart-name input {
+.cart-size select {
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 0;
   background: #080808;
@@ -2708,7 +2156,7 @@ body.light-mode .menu-pill:hover {
 
 .cart-summary h2 {
   margin: 0 0 14px;
-  font-family: Impact, "Arial Black", sans-serif;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-size: 20px;
   font-weight: 400;
   letter-spacing: 0.5px;
@@ -2740,23 +2188,6 @@ body.light-mode .menu-pill:hover {
   color: #f4f1e8;
   font-size: 16px;
   font-weight: 800;
-}
-
-.cart-name {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 14px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.cart-name input {
-  height: 40px;
-  padding: 0 10px;
-  font-size: 14px;
-  text-transform: none;
 }
 
 .cart-error {
@@ -2852,6 +2283,7 @@ body.light-mode .menu-pill:hover {
 }
 
 /* ===================================== Frete (CEP) no resumo do carrinho ===================================== */
+
 .cart-shipping {
   margin-bottom: 14px;
 }
@@ -2890,7 +2322,7 @@ body.light-mode .menu-pill:hover {
   border-radius: 0;
   background: transparent;
   color: #f4f1e8;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -2928,6 +2360,7 @@ body.light-mode .menu-pill:hover {
 }
 
 /* ===================================== Tela de finalização (dados do cliente) ===================================== */
+
 .checkout-modal {
   position: fixed;
   inset: 0;
@@ -2962,7 +2395,7 @@ body.light-mode .menu-pill:hover {
 
 .checkout-card h2 {
   margin: 0 0 6px;
-  font-family: Impact, "Arial Black", sans-serif;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-size: 30px;
   font-weight: 400;
   letter-spacing: 0.5px;
@@ -3054,8 +2487,8 @@ body.light-mode .menu-pill:hover {
   }
 }
 
-
 /* ===================================== Tela de finalização: campos com rótulo flutuante ===================================== */
+
 .checkout-card {
   width: min(560px, 100%);
 }

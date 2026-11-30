@@ -3,7 +3,7 @@
   ALUZ — Streetwear da Rua (index.html)
 
   Página única (SPA simples) da loja ALUZ, com carrinho de compras. Este arquivo define apenas a ESTRUTURA do site;
-  a aparência fica em styles.css e o comportamento (navegação, catálogo, WhatsApp, intro) em script.js.
+  a aparência fica em css/styles.css e o comportamento (navegação, catálogo, carrinho, WhatsApp, intro) em js/app.js.
 
   Main functionality:
    - Intro animada de abertura (#intro), exibida uma vez por sessão
@@ -15,9 +15,11 @@
    - Contêineres vazios (#product-grid e #product-detail) preenchidos dinamicamente com os produtos
 
   Arquivos relacionados:
-   - styles.css  -> estilos (tema preto e branco, estética punk/skate)
-   - script.js   -> dados dos produtos e interatividade
-   - fotos/      -> logotipos, fotos de produtos e do ensaio
+   - css/styles.css -> estilos (tema preto e branco, estética punk/skate)
+   - js/data.js     -> dados da loja: WhatsApp, informações (Instagram, pagamento...), frete e lista de produtos
+   - js/app.js      -> interatividade (navegação por URL, catálogo, busca, detalhe, carrinho, menu, intro)
+   - fonts/         -> fonte Anton dos títulos (licença OFL em fonts/OFL.txt)
+   - fotos/         -> logotipos, fotos de produtos e do ensaio
 -->
 <html lang="pt-BR">
   <head>
@@ -45,8 +47,8 @@
     <!-- <meta property="og:url" content="https://SEU-DOMINIO.com.br/" /> -->
     <!-- <meta property="og:image" content="https://SEU-DOMINIO.com.br/fotos/og-aluz.jpg" /> -->
     <!-- <meta name="twitter:card" content="summary_large_image" /> -->
-    <!-- Folha de estilos; o "?v=20" é um número de versão para forçar o navegador a recarregar o CSS após mudanças -->
-    <link rel="stylesheet" href="styles.css?v=22" />
+    <!-- Folha de estilos; o "?v=23" é um número de versão para forçar o navegador a recarregar o CSS após mudanças -->
+    <link rel="stylesheet" href="css/styles.css?v=23" />
   </head>
   <body>
     <!-- ================================= INTRO: animação de abertura ================================= -->
@@ -122,6 +124,8 @@
         <!-- VIEW 1 — Quem Somos: apresentação da marca (visível ao abrir o site) -->
         <section class="about-view" id="about-view" aria-label="Quem Somos">
           <div class="about-copy">
+            <!-- H1 em texto para buscadores e leitores de tela; fica fora da vista porque a logo (imagem) já faz o papel visual de título -->
+            <h1 class="visually-hidden">ALUZ — Streetwear underground</h1>
             <p class="eyebrow">ALUZ / STREETWEAR UNDERGROUND</p>
             <img class="about-logo" src="fotos/Logotipo_ALUZ.png" alt="Logo ALUZ" />
             <p class="about-lede">
@@ -145,8 +149,9 @@
             <p class="catalog-count"><span id="product-count">0</span> PEÇAS</p>
           </div>
 
-            <!-- Detalhe do produto / tela de medidas: preenchido por openProductDetail() e openMeasures() -->
-            <div class="product-detail" id="product-detail" hidden aria-live="polite"></div>
+            <!-- Detalhe do produto / tela de medidas: preenchido por openProductDetail() e openMeasures().
+                 Sem aria-live de propósito: ao abrir, o script move o foco para o título e o leitor de tela anuncia a tela nova -->
+            <div class="product-detail" id="product-detail" hidden></div>
           <!-- Lista de produtos: preenchida por renderProducts(); aria-live avisa leitores de tela quando a busca muda a lista -->
           <div class="product-grid" id="product-grid" aria-live="polite"></div>
         </section>
@@ -195,7 +200,9 @@
       </main>
     </div>
 
-    <!-- Lógica do site; carregado no fim do body para que todos os elementos acima já existam. "?v=16" = versão para limpar o cache -->
-    <script src="script.js?v=18"></script>
+    <!-- Scripts carregados no fim do body para que todos os elementos acima já existam; a ordem importa (data.js primeiro).
+         O "?v=19" é a versão para limpar o cache quando os arquivos mudarem -->
+    <script src="js/data.js?v=19"></script>
+    <script src="js/app.js?v=19"></script>
   </body>
 </html>
