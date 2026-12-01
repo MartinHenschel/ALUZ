@@ -79,13 +79,12 @@ const UF_NAMES = {
  *                                         objeto = unidades por tamanho (ex.: { P: 0, M: 2, G: 1 }). Com `stock` definido, tamanhos
  *                                         ausentes ou com 0 aparecem como esgotados, o carrinho não passa do estoque e, se não restar
  *                                         nenhuma unidade, a peça vira "vendida" sozinha. Sem `stock`, não há controle de estoque.
- * @property {string}   [measureImage]     Imagem de referência de medidas (opcional)
  * @property {Object<string, Object<string, number>>} [measures]  Tabela de medidas em cm, por tamanho e por medida.
  *                                         Ex.: { P: { largura: 52, altura: 68 }, M: { largura: 56, altura: 72 } }
  *                                         Cada peça tem as suas (ex.: calça -> { cintura: 38, comprimento: 100 }).
- *                                         O botão "VER MEDIDAS" aparece se existir `measures` ou `measureImage`.
- * @property {string}   description        Texto exibido na listagem/detalhe (aceita "\n", pois o CSS usa `white-space: pre-line`)
- * @property {string}   [measureDescription] Texto de composição/tecido exibido na tela de medidas
+ *                                         O botão "MEDIDAS/RECOMENDAÇÃO" aparece se existir `measures`.
+ * @property {string}   description        Texto exibido na listagem e usado como padrão no detalhe (aceita "\n")
+ * @property {string}   [detailDescription] Texto adicional exibido somente no detalhe do produto
  */
 
 /** @type {Product[]} Lista de peças do catálogo. Para cadastrar um produto novo, basta adicionar um objeto aqui. */
@@ -97,15 +96,14 @@ const products = [
     price              : "R$ 220,00",
     image              : "camiseta ying yang.png",
     gallery            : ["camiseta ying yang.png", "ensaio ft 1.png", "ensaio ft 3.png"],
-    measureImage       : "polo_medidas.png",
     measures           : {
       P  : { largura: 52, altura: 68 },
       M  : { largura: 56, altura: 72 },
       G  : { largura: 60, altura: 76 },
       GG : { largura: 64, altura: 80 }
     },
-    description        : "Conferir Tamanhos Disponíveis",
-    measureDescription : "Camisa feita de malha ponto de Roma com 92% viscose e 7% elastano para um melhor caimento e conforto durante o uso. Patchwork desfiados com estampas em silk-screen na parte frontal e nas costas. Contendo também em toda a camisa costuras duplas para maior resistência e durabilidade. Podendo ocorrer pequenas variações de uma peça para outra."
+    description       : "Conferir Tamanhos Disponíveis",
+    detailDescription : "Camisa feita de malha ponto de Roma com 92% viscose e 7% elastano para um melhor caimento e conforto durante o uso. Patchwork desfiados com estampas em silk-screen na parte frontal e nas costas. Contendo também em toda a camisa costuras duplas para maior resistência e durabilidade. Podendo ocorrer pequenas variações de uma peça para outra."
   },
   {
     name        : "Boné Jeans",
@@ -132,8 +130,8 @@ const IMG_DIR = "fotos/";
 /**
  * Prefixa o nome de um arquivo de imagem com a pasta de fotos.
  *
- * Mantém valores vazios (undefined/null/"") intactos, para que produtos sem
- * `measureImage`, por exemplo, continuem sem imagem em vez de virar "fotos/undefined".
+ * Mantém valores vazios (undefined/null/"") intactos, para que produtos sem imagem
+ * continuem sem foto em vez de virar "fotos/undefined".
  *
  * @param {string|undefined} file - Nome do arquivo (ex.: "bone jeans.png")
  * @returns {string|undefined} Caminho completo (ex.: "fotos/bone jeans.png") ou o próprio valor vazio
@@ -141,10 +139,9 @@ const IMG_DIR = "fotos/";
 const withDir = (file) => (file ? IMG_DIR + file : file);
 
 // Normaliza todos os produtos uma única vez na carga da página:
-// troca os nomes de arquivo por caminhos completos (image, measureImage e cada item de gallery).
+// troca os nomes de arquivo por caminhos completos (image e cada item de gallery).
 products.forEach((product) => {
   product.image = withDir(product.image);
-  product.measureImage = withDir(product.measureImage);
   if (product.gallery) product.gallery = product.gallery.map(withDir);
 });
 

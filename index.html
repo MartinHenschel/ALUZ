@@ -9,7 +9,7 @@
    - Intro animada de abertura (#intro), exibida uma vez por sessão
    - Barra lateral com logo, campo de busca e navegação entre as seções
    - Em telas até 900px a barra lateral vira uma barra no topo, com botão hambúrguer (.menu-toggle) que abre o menu (#sidebar-menu)
-   - Cinco views alternadas por script.js: "Quem Somos", "Produtos", "Carrinho", "Ensaio de Fotos" e "Informações"
+   - Quatro views alternadas por script.js: "Produtos", "Carrinho", "Ensaio de Fotos" e "Informações"
    - Carrinho (#cart-view): itens, tamanhos, quantidades, cálculo de frete por CEP e resumo montados por script.js em #cart-content; ao finalizar abre uma tela com os dados do cliente (nome, CPF, endereço, telefone) e o pedido segue para o WhatsApp
    - Contatos (#sidebar-contact) e conteúdo de "Informações" (#info-content) são montados por script.js a partir de SITE_INFO
    - Contêineres vazios (#product-grid e #product-detail) preenchidos dinamicamente com os produtos
@@ -60,8 +60,8 @@
       gtag("js", new Date());
       gtag("config", "G-XXXXXXXXXX");
     </script> -->
-    <!-- Folha de estilos; o "?v=23" é um número de versão para forçar o navegador a recarregar o CSS após mudanças -->
-    <link rel="stylesheet" href="css/styles.css?v=24" />
+    <!-- Folha de estilos; o parâmetro "?v=" força o navegador a recarregar o CSS após mudanças -->
+    <link rel="stylesheet" href="css/styles.css?v=29" />
   </head>
   <body>
     <!-- ================================= INTRO: animação de abertura ================================= -->
@@ -84,7 +84,7 @@
     <div class="app-shell">
       <!-- ---------------------------- Barra lateral (navegação) ---------------------------- -->
       <aside class="sidebar" aria-label="Navegação lateral">
-        <!-- Logo da marca: ao clicar, script.js volta para "Quem Somos" -->
+        <!-- Logo da marca: ao clicar, script.js volta para "Produtos" -->
         <div class="brand-row">
           <button class="brand" type="button" aria-label="Ir para o início">
             <img class="brand-logo" src="fotos/Logotipo_ALUZ.png" alt="ALUZ" />
@@ -113,9 +113,7 @@
 
         <!-- Botões de seção: o atributo data-view é lido por script.js (showView) para decidir qual view mostrar -->
         <nav class="sidebar-sections" aria-label="Seções da ALUZ">
-         <button class="side-section-button active" type="button" data-view="quem-somos">Quem Somos</button>
-
-          <button class="side-section-button" type="button" data-view="pronto-entrega">Produtos</button>
+          <button class="side-section-button active" type="button" data-view="pronto-entrega">Produtos</button>
 
           <!-- Carrinho: o contador (#cart-badge) é atualizado por script.js e some quando o carrinho está vazio -->
           <button class="side-section-button" type="button" data-view="carrinho">Carrinho<span class="cart-badge" id="cart-badge" hidden>0</span></button>
@@ -134,25 +132,7 @@
 
       <!-- ---------------------------- Área principal (views) ---------------------------- -->
       <main class="main-area">
-        <!-- VIEW 1 — Quem Somos: apresentação da marca (visível ao abrir o site) -->
-        <section class="about-view" id="about-view" aria-label="Quem Somos">
-          <div class="about-copy">
-            <!-- H1 em texto para buscadores e leitores de tela; fica fora da vista porque a logo (imagem) já faz o papel visual de título -->
-            <h1 class="visually-hidden">ALUZ — Streetwear underground</h1>
-            <p class="eyebrow">ALUZ / STREETWEAR UNDERGROUND</p>
-            <img class="about-logo" src="fotos/Logotipo_ALUZ.png" alt="Logo ALUZ" />
-            <p class="about-lede">
-              ALUZ transforma códigos da rua em peças autorais. Criada para quem vive
-              fora do padrão e encontra identidade no underground.
-            </p>
-            <div class="about-footer">
-              <span>100% BRASIL</span>
-              <span>Malandragem ainda vive</span>
-            </div>
-          </div>
-        </section>
-
-        <!-- VIEW 2 — Produtos (catálogo): começa oculta (hidden) e é mostrada por script.js -->
+        <!-- VIEW 1 — Produtos (catálogo): começa oculta (hidden) e é mostrada por script.js -->
         <section class="catalog" id="catalog-view" aria-labelledby="catalog-title" hidden>
           <!-- Cabeçalho do catálogo: título em imagem + contador de peças (#product-count é atualizado por renderProducts) -->
           <div class="catalog-heading">
@@ -198,8 +178,8 @@
     </div>
 
     <!-- Scripts carregados no fim do body para que todos os elementos acima já existam; a ordem importa (data.js primeiro).
-         O "?v=19" é a versão para limpar o cache quando os arquivos mudarem -->
-    <script src="js/data.js?v=20"></script>
-    <script src="js/app.js?v=20"></script>
+         Os parâmetros "?v=" forçam o navegador a recarregar os arquivos após mudanças -->
+    <script src="js/data.js?v=22"></script>
+    <script src="js/app.js?v=27"></script>
   </body>
 </html>

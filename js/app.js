@@ -13,7 +13,7 @@
  * Main functionality:
  *  - Referenciar os elementos do DOM usados pelo site (busca, grid, detalhe, views, botões)
  *  - Navegar por URL (#produtos, #produto/<slug>, #carrinho...): botão voltar, links compartilháveis e título da aba por seção
- *  - Alternar entre as views: "Quem Somos", "Produtos", "Carrinho", "Ensaio de Fotos" e "Informações"
+ *  - Alternar entre as views: "Produtos", "Carrinho", "Ensaio de Fotos" e "Informações"
  *  - Renderizar a lista de produtos com filtro por texto digitado na busca
  *  - Abrir o detalhe do produto (galeria com miniaturas) e a tela de medidas, movendo o foco para o título
  *  - Carrinho: botões "Colocar no carrinho" e "Comprar já", tamanho, quantidade, frete por CEP, total e finalização do pedido no WhatsApp (salvo no localStorage)
@@ -32,14 +32,13 @@ const searchInput        = document.querySelector("#search");               // C
 const productGrid        = document.querySelector("#product-grid");         // Container onde a lista de produtos é desenhada
 const productCount       = document.querySelector("#product-count");        // Contador "N PEÇAS" no cabeçalho do catálogo
 const productDetail      = document.querySelector("#product-detail");       // Container da página de detalhe / medidas de um produto
-const aboutView          = document.querySelector("#about-view");           // View "Quem Somos"
 const catalogView        = document.querySelector("#catalog-view");         // View "Produtos" (catálogo)
 const photoshootView     = document.querySelector("#photoshoot-view");      // View "Ensaio de Fotos"
 const infoView           = document.querySelector("#info-view");            // View "Informações"
 const infoContent        = document.querySelector("#info-content");         // Container dos blocos da view "Informações" (preenchido por renderStoreInfo)
 const sidebarContact     = document.querySelector("#sidebar-contact");      // Links de contato no fim da barra lateral (preenchido por renderStoreInfo)
 const sideSectionButtons = document.querySelectorAll(".side-section-button"); // Botões de navegação da barra lateral (um por view)
-const brandButton        = document.querySelector(".brand");                // Logo da marca (clicar leva de volta ao "Quem Somos")
+const brandButton        = document.querySelector(".brand");                // Logo da marca (clicar leva de volta a "Produtos")
 const sidebar            = document.querySelector(".sidebar");              // Barra lateral (no celular vira a barra do topo; recebe a classe "menu-open")
 const menuToggle         = document.querySelector(".menu-toggle");          // Botão hambúrguer (visível só em telas até 900px)
 const cartView           = document.querySelector("#cart-view");            // View "Carrinho"
@@ -131,7 +130,7 @@ const getMaxQty = (product, size = "") => Math.min(MAX_QTY, getStock(product, si
  * o usuário sempre veja o catálogo "limpo" ao voltar para a seção.
  *
  * Args:
- * @param {"quem-somos"|"pronto-entrega"|"carrinho"|"ensaio-fotos"|"informacoes"} viewName - Identificador da view (valor do `data-view` dos botões)
+ * @param {"pronto-entrega"|"carrinho"|"ensaio-fotos"|"informacoes"} viewName - Identificador da view (valor do `data-view` dos botões)
  *
  * @returns {void}
  *
@@ -142,7 +141,6 @@ const getMaxQty = (product, size = "") => Math.min(MAX_QTY, getStock(product, si
  */
 function showView(viewName) {
   // Cada view fica oculta, exceto a que corresponde ao nome recebido
-  aboutView.hidden = viewName !== "quem-somos";
   catalogView.hidden = viewName !== "pronto-entrega";
   photoshootView.hidden = viewName !== "ensaio-fotos";
   infoView.hidden = viewName !== "informacoes";
@@ -193,23 +191,23 @@ function closeProductDetail() {
 // ================================= STEP 4.1: Navegação por URL (hash) =================================
 // Cada tela tem um endereço próprio, o que faz o botão "voltar" do navegador funcionar e permite
 // compartilhar o link de uma peça:
-//   #quem-somos   #produtos   #carrinho   #ensaio   #informacoes   #produto/<slug>   #medidas/<slug>
-// Sem hash (página aberta pelo endereço puro) o site abre em "Quem Somos".
+//   #produtos   #carrinho   #ensaio   #informacoes   #produto/<slug>   #medidas/<slug>
+// Sem hash (página aberta pelo endereço puro) o site abre em Produtos.
 
 const SITE_NAME = "ALUZ";
 
 // Nome da view (valor de data-view nos botões) -> trecho do endereço, e o inverso
-const VIEW_ROUTES = { "quem-somos": "quem-somos", "pronto-entrega": "produtos", "carrinho": "carrinho", "ensaio-fotos": "ensaio", "informacoes": "informacoes" };
+const VIEW_ROUTES = { "pronto-entrega": "produtos", "carrinho": "carrinho", "ensaio-fotos": "ensaio", "informacoes": "informacoes" };
 const ROUTE_VIEWS = Object.fromEntries(Object.entries(VIEW_ROUTES).map(([view, route]) => [route, view]));
 
-// Título da aba por view (a home usa o título completo da marca)
+// Título da aba por view
 const VIEW_TITLES = { "produtos": "Produtos", "carrinho": "Carrinho", "ensaio": "Ensaio de Fotos", "informacoes": "Informações" };
 
 let currentRoute = "";   // rota já aplicada; evita refazer o trabalho quando o hash muda por causa do próprio site
 let isRouting = false;   // true enquanto applyRoute() monta a tela: nesse intervalo o site não mexe no endereço
 
-// "" e "quem-somos" são a mesma tela (home)
-const canonicalRoute = (route) => route || "quem-somos";
+// Um endereço sem hash e #produtos representam a mesma tela.
+const canonicalRoute = (route) => route || "produtos";
 
 /**
  * Título da aba para uma rota (ex.: "Produtos — ALUZ" ou "<nome da peça> — ALUZ").
@@ -267,16 +265,16 @@ function applyRoute(route) {
       showView("pronto-entrega"); // peça inexistente: mostra o catálogo
       resolved = "produtos";
     } else {
-      showView("quem-somos");
-      resolved = "quem-somos";
+      showView("pronto-entrega");
+      resolved = "produtos";
     }
   } finally {
     isRouting = false;
   }
 
   // Endereço inválido: troca pelo mais próximo sem criar outra entrada no histórico
-  if (route !== "" && resolved !== route) history.replaceState(null, "", `#${resolved}`);
-  currentRoute = route === "" ? "" : resolved;
+  if (resolved !== route) history.replaceState(null, "", `#${resolved}`);
+  currentRoute = resolved;
   document.title = titleForRoute(resolved);
 }
 
@@ -390,30 +388,7 @@ const getSoldBadgeHTML = (product) => (product.soldOut ? '<span class="sold-badg
  * @param {Product} product
  * @returns {boolean}
  */
-const hasMeasures = (product) => Boolean(product.measureImage || product.measures);
-
-/**
- * Monta a tabela de medidas a partir de `product.measures`.
- * Uma coluna por tamanho; dentro dela, uma linha por medida (ex.: LARGURA 52 cm).
- * Produto sem `measures` não gera tabela (retorna string vazia).
- *
- * @param {Product} product
- * @returns {string} HTML da tabela ou string vazia
- */
-function getMeasureTableHTML(product) {
-  const sizes = Object.entries(product.measures || {});
-  if (sizes.length === 0) return "";
-
-  const columns = Math.min(sizes.length, 4); // mais de 4 tamanhos quebram para a linha de baixo
-  const cells = sizes.map(([size, values]) => `
-        <div>
-          <span>${esc(size)}</span>
-          ${Object.entries(values).map(([label, cm]) => `<strong>${esc(label.toUpperCase())} ${esc(cm)} cm</strong>`).join("")}
-        </div>`).join("");
-
-  return `<div class="measure-table" style="--cols:${columns}" aria-label="Tabela de medidas">${cells}
-      </div>`;
-}
+const hasMeasures = (product) => Boolean(product.measures);
 
 // ================================= STEP 6: Detalhe do produto =================================
 
@@ -421,8 +396,8 @@ function getMeasureTableHTML(product) {
  * Abre a página de detalhe de um produto (galeria de fotos, informações e botões de ação).
  *
  * Substitui a lista pela tela de detalhe: foto principal, miniaturas clicáveis (quando há
- * mais de uma foto), categoria/cor, nome, descrição, botão "VER MEDIDAS" (somente se o produto
- * tem `measureImage`), seletor de tamanho, botões "Colocar no carrinho" / "Comprar já" e rodapé com cor e preço.
+ * mais de uma foto), categoria/cor, nome, descrição, botão "MEDIDAS/RECOMENDAÇÃO" (somente se o produto
+ * tem `measures`), seletor de tamanho, botões "Colocar no carrinho" / "Comprar já" e rodapé com cor e preço.
  * Quando o produto não tem nenhuma foto, mostra um desenho placeholder da peça com o texto "ALUZ".
  *
  * @param {Product} product - Produto a ser exibido
@@ -466,9 +441,9 @@ function openProductDetail(product) {
       <div class="detail-copy">
         <p class="detail-category">${esc(product.category)} / ${esc(product.color)}</p>
         <h2 tabindex="-1">${esc(product.name)}</h2>
-        <p class="product-description">${esc(product.description)}</p>
+        <p class="product-description">${esc(product.detailDescription || product.description)}</p>
       </div>
-      ${hasMeasures(product) ? '<button class="measure-button detail-measure-button" type="button">VER MEDIDAS</button>' : ""}
+      ${hasMeasures(product) ? '<button class="measure-button detail-measure-button" type="button">MEDIDAS/RECOMENDAÇÃO</button>' : ""}
       <button class="measure-button share-button" type="button">COMPARTILHAR</button>
       ${getSizePickerHTML(product)}
       ${getBuyButtonHTML(product)}
@@ -552,11 +527,10 @@ async function shareProduct(product, button) {
 // ================================= STEP 7: Tela de medidas =================================
 
 /**
- * Abre a tela de medidas de um produto (imagem de referência, tabela de tamanhos e descrição técnica).
+ * Abre a tela de medidas de um produto (imagem de referência e tabela de tamanhos).
  *
- * Só funciona para produtos com `measures` ou `measureImage`. Troca o cabeçalho do catálogo por um título
- * com o nome da peça e exibe a tabela montada a partir de `product.measures` (cada peça tem a sua própria).
- * O botão "Voltar ao produto" retorna para openProductDetail().
+ * Só funciona para produtos com `measures`. Troca o cabeçalho do catálogo por um título
+ * acessível e exibe somente a imagem de referência de medidas.
  *
  * @param {Product} product - Produto cujas medidas serão exibidas
  * @returns {void}
@@ -564,49 +538,27 @@ async function shareProduct(product, button) {
  * Side Effects:
  *  - Adiciona a classe `measure-view` ao catálogo e insere um `.measure-heading` no DOM
  *  - Reescreve o `innerHTML` de `productDetail`
- *  - Registra o listener do botão "Voltar ao produto"
  */
 function openMeasures(product) {
   if (!hasMeasures(product)) return; // Produto sem medidas cadastradas: nada a mostrar
-
-  // Imagem de referência: a imagem de medidas; sem ela, a foto principal (ou o desenho placeholder da categoria)
-  const referenceImage = product.measureImage || (product.gallery && product.gallery[0]) || product.image;
-  const referenceHTML = referenceImage
-    ? `<img src="${esc(referenceImage)}" alt="${product.measureImage ? "Tabela de referência de medidas para " : "Foto de "}${esc(product.name)}" data-slug="${esc(product.slug)}">`
-    : garmentHTML(product);
 
   // Ativa o modo de medidas e substitui qualquer título de medidas anterior por um novo
   catalogView.classList.add("measure-view");
   catalogView.querySelector(".measure-heading")?.remove();
   const measureHeading = document.createElement("div");
   measureHeading.className = "measure-heading";
-  measureHeading.innerHTML = `<h1 tabindex="-1">${esc(product.name)}</h1>`;
+  measureHeading.classList.add("visually-hidden");
+  measureHeading.innerHTML = `<h1 tabindex="-1">Medidas: ${esc(product.name)}</h1>`;
   catalogView.insertBefore(measureHeading, productDetail); // O título entra logo acima do painel de detalhe
 
   productDetail.innerHTML = `
-    <div class="detail-image${product.soldOut ? " is-sold-out" : ""}">${referenceHTML}${getSoldBadgeHTML(product)}</div>
-    <div class="detail-info">
-      <button class="detail-back" type="button">‹ Voltar ao produto</button>
-      <div class="detail-copy">
-        <p class="product-description">${esc(product.measureDescription)}</p>
-      </div>
-      ${getMeasureTableHTML(product)}
-      ${getSizePickerHTML(product)}
-      ${getBuyButtonHTML(product)}
-      <div class="detail-meta">
-        <span>${esc(product.color)}</span>
-        <span>${esc(getPriceLabel(product))}</span>
-      </div>
-    </div>
+    <img class="measure-poster" src="tela medidas.png" alt="Recomendações de conservação e tabela de medidas para ${esc(product.name)}">
   `;
 
   // Exibe o painel e esconde a lista de produtos
   productDetail.hidden = false;
   productDetail.classList.add("visible");
   productGrid.hidden = true;
-
-  // "Voltar ao produto" reabre o detalhe do mesmo produto
-  productDetail.querySelector(".detail-back").addEventListener("click", () => openProductDetail(product));
 
   // Acessibilidade: foco no título da tela de medidas
   measureHeading.querySelector("h1").focus();
@@ -764,8 +716,9 @@ function renderStoreInfo() {
     <div class="sidebar-contact-links">${contactLinks}</div>
   `;
 
-  // Cada bloco é [título, HTML do conteúdo, classe extra]; só entram os que têm informação
+  // Cada bloco é [título, HTML do conteúdo, classe extra].
   const blocks = [
+    ["ALUZ", "<p>ALUZ transforma códigos da rua em peças autorais. Criada para quem vive fora do padrão e encontra identidade no underground.</p>", "info-block-wide"],
     ["Como comprar", `
       <ol>
         <li>Escolha a peça no catálogo.</li>
@@ -1645,9 +1598,9 @@ sideSectionButtons.forEach((button) => {
   });
 });
 
-// Clicar na logo leva de volta para a view inicial ("Quem Somos")
+// Clicar na logo leva de volta ao catálogo de produtos
 brandButton.addEventListener("click", () => {
-  showView("quem-somos");
+  showView("pronto-entrega");
   closeMenu();
 });
 
@@ -1655,6 +1608,8 @@ brandButton.addEventListener("click", () => {
 // - Com texto: garante que o catálogo esteja aberto (fechando qualquer detalhe) e redesenha a lista.
 // - Sem texto (campo apagado): se já está no catálogo, volta a mostrar todas as peças;
 //   em outra view, não faz nada (não tira o visitante de onde ele está).
+let searchMenuCloseTimer;
+
 searchInput.addEventListener("input", () => {
   const hasTerm = normalizeText(searchInput.value) !== "";
 
@@ -1663,6 +1618,14 @@ searchInput.addEventListener("input", () => {
   } else if (!catalogView.hidden) {
     closeProductDetail();
     renderProducts();
+  }
+
+  clearTimeout(searchMenuCloseTimer);
+  if (MOBILE_MENU_QUERY.matches && sidebar.classList.contains("menu-open")) {
+    searchMenuCloseTimer = setTimeout(() => {
+      closeMenu();
+      searchInput.blur();
+    }, 500);
   }
 });
 
@@ -1701,7 +1664,7 @@ window.addEventListener("hashchange", () => {
 });
 
 // Estado inicial ao carregar a página: abre a tela indicada no endereço (um link de produto, por exemplo)
-// ou, sem hash, a view "Quem Somos"
+// ou, sem hash, o catálogo de produtos.
 applyRoute(readRouteFromUrl());
 
 // ================================= STEP 10: Menu hambúrguer (mobile) =================================
@@ -1722,6 +1685,7 @@ const MOBILE_MENU_QUERY = window.matchMedia("(max-width: 900px)");
  *  - Atualiza aria-expanded e aria-label do botão, para leitores de tela
  */
 function setMenuOpen(open) {
+  clearTimeout(searchMenuCloseTimer);
   sidebar.classList.toggle("menu-open", open);
   menuToggle.setAttribute("aria-expanded", String(open));
   menuToggle.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");

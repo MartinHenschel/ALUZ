@@ -2,13 +2,13 @@
  * ALUZ — Folha de estilos (styles.css)
  *
  * Estilos de todo o site da ALUZ (streetwear underground): layout com barra lateral fixa,
- * view "Quem Somos", catálogo de produtos, detalhe/medidas, ensaio de fotos e a intro animada.
+ * catálogo de produtos, detalhe/medidas, ensaio de fotos e a intro animada.
  * O visual final é preto e branco com estética punk/skate (bordas tracejadas, sombras duras,
  * títulos inclinados em Anton, uma fonte web hospedada em fonts/).
  *
  * Como o arquivo está organizado (ordem de cima para baixo):
  *  - Variáveis, reset e layout geral (app-shell + barra lateral + área principal)
- *  - Views: Quem Somos, Ensaio de Fotos, Catálogo, Detalhe do produto e Medidas
+ *  - Views: Ensaio de Fotos, Catálogo, Detalhe do produto, Medidas e Informações
  *  - Bloco "Black-and-white punk skate direction": SOBRESCREVE regras anteriores (a ordem importa!)
  *  - Media queries responsivas (1180px, 900px, 560px). Até 900px a barra lateral vira barra no topo com menu hambúrguer
  *  - Alturas de tela cheia usam 100dvh (com 100vh logo acima como fallback): no celular o dvh acompanha a barra de endereço do navegador
@@ -140,7 +140,7 @@ button {
   border-bottom: 1px solid var(--line);
 }
 
-/* Botão da logo (clicável: volta para "Quem Somos") — sem aparência de botão padrão */
+/* Botão da logo (clicável: volta para Produtos) — sem aparência de botão padrão */
 .brand {
   display: flex;
   align-items: center;
@@ -289,71 +289,7 @@ button {
   display: none !important;
 }
 
-/* ===================================== SEÇÃO 6: View "Quem Somos" ===================================== */
-
-/* Tela de apresentação da marca; ocupa toda a altura disponível, sem rolagem */
-.about-view {
-  height: calc(100vh - var(--header-height));
-  height: calc(100dvh - var(--header-height));
-  display: grid;
-  grid-template-columns: 1fr;
-  overflow: hidden;
-  border-top: 1px solid rgba(255, 255, 255, 0.03);
-}
-
-/* Coluna de texto (position: relative para posicionar o rodapé .about-footer de forma absoluta) */
-.about-copy {
-  position: relative;
-  padding: 44px 50px 38px;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-/* Título grande da view — o HTML atual usa a logo em imagem, então esta regra hoje não tem efeito (mantida) */
-.about-copy h1 {
-  max-width: 720px;
-  margin: 32px 0 0;
-  color: #f7f7f3;
-  font-size: clamp(50px, 5.5vw, 82px);
-  line-height: 0.88;
-  letter-spacing: -5px;
-  font-weight: 400;
-}
-
-/* Logo grande da marca, em tons de cinza com contraste reforçado (filter) */
-.about-logo {
-  display: block;
-  width: min(390px, 72%);
-  height: auto;
-  margin: 34px 0 44px;
-  filter: grayscale(1) contrast(1.3);
-}
-
-/* Frase de apresentação: caixa alta e tamanho fluido (clamp) que cresce com a largura da tela */
-.about-lede {
-  max-width: 590px;
-  margin: 0;
-  color: #e5e5e0;
-  font-size: clamp(15px, 1.25vw, 19px);
-  line-height: 1.35;
-  text-transform: uppercase;
-}
-
-/* Rodapé fixado na base da coluna: "100% BRASIL" à esquerda e o lema à direita, sob uma linha fina */
-.about-footer {
-  position: absolute;
-  bottom: 38px;
-  left: 50px;
-  right: 50px;
-  display: flex;
-  justify-content: space-between;
-  padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  color: #cfd0da;
-  font-size: 10px;
-  font-weight: 800;
-}
-
-/* ===================================== SEÇÃO 6.1: View "Informações" e contato da barra lateral ===================================== */
+/* ===================================== SEÇÃO 6: View "Informações" e contato da barra lateral ===================================== */
 
 /* Contato fixo no fim da barra lateral (no celular vira o último item do painel do menu; ver media query de 900px) */
 .sidebar-contact {
@@ -818,27 +754,39 @@ button {
   padding-top: 20px;
 }
 
-.catalog.measure-view .product-detail,
+.catalog.measure-view .product-detail {
+  max-width: 980px;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0 auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.catalog.measure-view .measure-poster {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100dvh - var(--header-height) - 40px);
+  object-fit: contain;
+}
+
 .catalog.measure-view .measure-heading {
   border: 0;
 }
 
-.catalog.measure-view .detail-back,
-.catalog.measure-view .measure-table div,
-.catalog.measure-view .detail-meta {
-  border: 0;
-}
-
-.catalog.measure-view .measure-table div {
-  background: #080808;
-}
-
-/* Título da tela de medidas (nome da peça), inserido via JS no lugar do cabeçalho padrão */
+/* Título acessível da tela de medidas, inserido via JS no lugar do cabeçalho padrão */
 .measure-heading {
   min-height: 72px;
   display: flex;
   align-items: center;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.measure-heading.visually-hidden {
+  min-height: 0;
+  display: block;
 }
 
 /* Impact em caixa alta, levemente inclinado (skewX) e com sombra dura — identidade visual punk */
@@ -1319,37 +1267,6 @@ button {
   font-weight: 700;
 }
 
-/* Tabela de medidas: uma coluna por tamanho (script.js define --cols, até 4 por linha), cada uma com as medidas em cm */
-.measure-table {
-  display: grid;
-  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
-  gap: 8px;
-  margin: 2px 0 16px;
-}
-
-/* Cada célula = um tamanho */
-.measure-table div {
-  display: grid;
-  gap: 5px;
-  padding: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.03);
-}
-
-/* Letra do tamanho (P, M, G, GG) em destaque */
-.measure-table span {
-  margin-bottom: 2px;
-  font-family: "Anton", Impact, "Arial Black", sans-serif;
-  font-size: 20px;
-  letter-spacing: 0;
-}
-
-.measure-table strong {
-  color: #d7d6cf;
-  font-size: 8px;
-  line-height: 1.3;
-}
-
 /* ===================================== SEÇÃO 10: Tema preto e branco (punk / skate) =====================================
    Este bloco vem DEPOIS das regras acima e as SOBRESCREVE (mesma especificidade -> vence a última declarada).
    Por isso, para entender a aparência final de um componente, leia também o que está aqui.
@@ -1384,7 +1301,6 @@ body {
 /* Todas as linhas divisórias passam a ter a mesma cor translúcida */
 .search-row,
 .sidebar-sections,
-.about-copy,
 .catalog-heading,
 .photoshoot-heading {
   border-color: rgba(255, 255, 255, 0.18);
@@ -1428,10 +1344,8 @@ body {
 }
 
 /* Fonte de impacto (Impact) para títulos e textos de destaque */
-.eyebrow,
 .catalog-heading h1,
-.photoshoot-heading h1,
-.about-copy h1 {
+.photoshoot-heading h1 {
   font-family: "Anton", Impact, "Arial Black", sans-serif;
   font-weight: 900;
   text-transform: uppercase;
@@ -1439,19 +1353,10 @@ body {
 
 /* Efeito "cartaz": texto inclinado (skewX) com sombra dura deslocada (3px 3px sem blur) */
 .catalog-heading h1,
-.photoshoot-heading h1,
-.about-copy h1 {
+.photoshoot-heading h1 {
   transform: skewX(-5deg);
   transform-origin: left center;
   text-shadow: 3px 3px 0 #3b3b3b;
-}
-
-.about-copy h1 {
-  color: #f4f1e8;
-}
-
-.about-lede {
-  color: #f4f1e8;
 }
 
 /* Cantos retos e sombra dura branca deslocada (5px 5px) — visual de colagem/zine */
@@ -1645,49 +1550,11 @@ body {
     inset: 12px;
   }
 
-  /* As três views passam a ter 100% da altura da área principal */
-  .about-view,
+  /* As telas principais passam a ter 100% da altura da área principal */
   .catalog,
   .photoshoot-view,
   .info-view {
     height: 100%;
-  }
-
-  /* Quem Somos: rola se a tela for baixa; o rodapé fica na base quando há espaço */
-  .about-view {
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-  }
-
-  .about-copy {
-    flex: 1 0 auto;
-    display: flex;
-    flex-direction: column;
-    padding: 30px 28px 28px;
-    border-right: 0;
-  }
-
-  .eyebrow {
-    font-size: 11px;
-  }
-
-  .about-logo {
-    width: min(320px, 80%);
-    margin: 24px 0 28px;
-  }
-
-  .about-lede {
-    margin-bottom: 32px;
-    font-size: 15px;
-  }
-
-  .about-footer {
-    position: static;
-    margin-top: auto;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-    font-size: 11px;
   }
 
   /* Ensaio de Fotos e Informações */
@@ -1799,9 +1666,6 @@ body {
     letter-spacing: -0.5px;
   }
 
-  .measure-table strong {
-    font-size: 10px;
-  }
 }
 
 /* Celulares (até 560px) */
@@ -1817,10 +1681,6 @@ body {
 
   .info-heading {
     min-height: 72px;
-  }
-
-  .about-copy {
-    padding: 28px 26px 26px;
   }
 
   /* Ensaio em uma coluna */
@@ -1854,10 +1714,6 @@ body {
     min-height: 300px;
   }
 
-  /* Tabela de medidas em 2 colunas (P/M e G/GG) para caber no celular */
-  .measure-table {
-    grid-template-columns: repeat(2, 1fr);
-  }
 }
 
 /* Quem prefere menos movimento: o hambúrguer muda de forma sem animação */
@@ -1867,7 +1723,7 @@ body {
   }
 }
 
-/* ATENÇÃO: .eyebrow É usado hoje (texto "ALUZ / STREETWEAR UNDERGROUND" em Quem Somos) */
+/* Rótulo de destaque no modal de finalização do pedido */
 .eyebrow {
   margin: 0 0 12px;
   color: #d0d1da;
@@ -2453,6 +2309,9 @@ body {
 
   .cart-remove,
   .cart-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     padding: 10px 0;
   }
 
