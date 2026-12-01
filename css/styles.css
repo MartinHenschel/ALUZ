@@ -623,6 +623,173 @@ button {
   font-weight: 800;
 }
 
+/* A foto é um botão (abre o lightbox): sem aparência de botão, ocupando o quadro inteiro */
+.photoshoot-open {
+  width: 100%;
+  height: 100%;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.photoshoot-open:focus-visible {
+  outline-offset: -4px; /* o quadro corta (overflow: hidden) um contorno desenhado para fora */
+}
+
+.photoshoot-item[hidden] {
+  display: none; /* foto cujo arquivo não existe */
+}
+
+/* Selo no canto da foto quando há peças ligadas a ela */
+.look-tag {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  padding: 5px 9px;
+  background: #f4f1e8;
+  color: #080808;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* ------------------------------ Lightbox (foto ampliada) ------------------------------ */
+.lightbox {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(5, 5, 5, 0.96);
+  color: var(--text);
+}
+
+.lightbox::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.lightbox-inner {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 64px 72px 20px;
+}
+
+.lightbox-figure {
+  min-height: 0;
+  margin: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+}
+
+.lightbox-image {
+  align-self: center; /* centraliza na vertical (no celular, com foto "deitada", sobra espaço acima e abaixo) */
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.lightbox-count {
+  padding-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.lightbox-close,
+.lightbox-nav {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(244, 241, 232, 0.4);
+  border-radius: 50%;
+  background: rgba(8, 8, 8, 0.7);
+  color: var(--text);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lightbox-close:hover,
+.lightbox-nav:hover {
+  background: #f4f1e8;
+  color: #080808;
+}
+
+.lightbox-close {
+  top: 12px;
+  right: 12px;
+}
+
+.lightbox-nav {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.lightbox-prev { left: 14px; }
+.lightbox-next { right: 14px; }
+
+.lightbox.is-single .lightbox-nav {
+  display: none;
+}
+
+/* "Compre o look": peças da foto, como botões de contorno abaixo da imagem */
+.lightbox-look {
+  min-height: 0;
+  padding-top: 8px;
+  text-align: center;
+}
+
+.lightbox-look:empty {
+  display: none;
+}
+
+.lightbox-look-title {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.lightbox-look .info-links {
+  justify-content: center;
+}
+
+@media (max-width: 700px) {
+  .lightbox-inner {
+    padding: 64px 12px 16px;
+  }
+
+  .lightbox-nav {
+    top: auto;
+    bottom: 96px;
+    transform: none;
+  }
+
+  .lightbox-prev { left: 10px; }
+  .lightbox-next { right: 10px; }
+}
+
+/* Lista de drops: o botão fica um pouco abaixo do texto */
+.info-block p + .info-links {
+  margin-top: 12px;
+}
+
 /* ===================================== SEÇÃO 8: View "Produtos" (catálogo) ===================================== */
 
 /* Contêiner do catálogo: rola na vertical; a barra de rolagem fina e discreta (scrollbar-*) combina com o tema escuro */
@@ -902,10 +1069,10 @@ button {
 }
 
 /* ------------------------------ Placeholder de peça (desenho CSS) ------------------------------
-   Quando um produto não tem foto, script.js desenha uma silhueta de roupa com o texto "ALUZ".
+   Quando um produto não tem foto (ou o arquivo da foto não carrega), app.js desenha uma silhueta de roupa com o texto "ALUZ".
    A classe base .garment é um retângulo; modificadores por categoria (garment-shirt, -polo, -jaqueta, -calca)
-   recortam a forma com clip-path. As categorias atuais ("camiseta", "acessório", "casaco") não têm modificador próprio,
-   então usam a forma base. */
+   recortam a forma com clip-path. Quem escolhe o modificador é GARMENT_SHAPES, em app.js
+   ("camiseta" -> shirt, "casaco" -> jaqueta, "calça" -> calca...); categorias sem forma própria, como "acessório", usam a base. */
 .garment {
   position: relative;
   width: 60%;
@@ -1944,6 +2111,15 @@ body {
   color: #080808;
 }
 
+/* Tamanho esgotado: riscado, apagado e sem clique */
+.size-chip:disabled,
+.size-chip:disabled:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+  color: rgba(244, 241, 232, 0.4);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
 .size-hint,
 .cart-error {
   margin: 0;
@@ -2113,6 +2289,23 @@ body {
 .cart-qty button:hover {
   background: #f4f1e8;
   color: #080808;
+}
+
+/* "+" desativado quando a quantidade chegou ao estoque */
+.cart-qty button:disabled,
+.cart-qty button:disabled:hover {
+  background: transparent;
+  color: rgba(244, 241, 232, 0.3);
+  cursor: not-allowed;
+}
+
+/* Aviso "Últimas unidades" abaixo do tamanho, no carrinho */
+.cart-stock-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
 .cart-qty span {

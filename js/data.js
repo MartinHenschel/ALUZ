@@ -23,6 +23,8 @@ const SITE_INFO = {
   shipping  : "",   // texto extra sobre o envio (ex.: "Enviamos para todo o Brasil pelos Correios.") -> aparece no bloco "Envio e prazo", acima da tabela de frete por região (que vem de SHIPPING)
   returns   : "",   // política de trocas e devoluções (aceita "\n" para quebrar linha) -> bloco "Trocas e devoluções"
   email     : "",   // e-mail da loja (ex.: "contato@aluz.com.br") -> aparece um botão "E-mail" nos contatos
+  dropsList : false,// true = mostra em "Informações" o botão "Quero ser avisado" (abre o WhatsApp pedindo entrada na lista de avisos de drops).
+                    // Ligue só se você realmente for avisar os clientes: o site apenas recebe o pedido por mensagem, a lista é sua.
   faq       : []    // perguntas frequentes, uma por item: { q: "Pergunta?", a: "Resposta." } -> bloco "Perguntas frequentes"
                     // ex.: [{ q: "Quanto tempo leva a entrega?", a: "De 2 a 14 dias úteis, conforme a região." }]
 };
@@ -73,6 +75,10 @@ const UF_NAMES = {
  * @property {boolean}  [soldOut]          Peça vendida: troca o botão de compra por "PEÇA VENDIDA", mostra o selo VENDIDO e esmaece a foto
  * @property {string}   [image]            Arquivo da foto principal (usada na listagem); sem ela, um desenho placeholder é exibido
  * @property {string[]} [gallery]          Fotos do detalhe; a primeira é a foto principal e as demais viram miniaturas
+ * @property {number|Object<string, number>} [stock]  Estoque (opcional). Número = unidades de uma peça sem tamanhos (ex.: boné, 1);
+ *                                         objeto = unidades por tamanho (ex.: { P: 0, M: 2, G: 1 }). Com `stock` definido, tamanhos
+ *                                         ausentes ou com 0 aparecem como esgotados, o carrinho não passa do estoque e, se não restar
+ *                                         nenhuma unidade, a peça vira "vendida" sozinha. Sem `stock`, não há controle de estoque.
  * @property {string}   [measureImage]     Imagem de referência de medidas (opcional)
  * @property {Object<string, Object<string, number>>} [measures]  Tabela de medidas em cm, por tamanho e por medida.
  *                                         Ex.: { P: { largura: 52, altura: 68 }, M: { largura: 56, altura: 72 } }
@@ -166,4 +172,47 @@ products.forEach((product) => {
     console.warn(`[ALUZ] Dois produtos com o mesmo slug "${product.slug}": defina um slug diferente em um deles.`);
   }
   usedSlugs.add(product.slug);
+});
+
+/**
+ * Soma as unidades em estoque de uma peça. `stock` pode ser um número (peça sem tamanhos)
+ * ou um objeto por tamanho (ex.: { P: 0, M: 2 }).
+ *
+ * @param {number|Object<string, number>} stock
+ * @returns {number}
+ */
+const stockTotal = (stock) =>
+  typeof stock === "number"
+    ? Math.max(0, stock)
+    : Object.values(stock).reduce((sum, qty) => sum + Math.max(0, Number(qty) || 0), 0);
+
+// Peça com controle de estoque (`stock`) e nenhuma unidade disponível é tratada como vendida
+products.forEach((product) => {
+  if (product.stock !== undefined && stockTotal(product.stock) <= 0) product.soldOut = true;
+});
+
+// ================================= Ensaio de fotos =================================
+
+/**
+ * Fotos da view "Ensaio de Fotos", na ordem em que aparecem (a numeração 01, 02... é automática).
+ * Para trocar, acrescentar ou tirar uma foto, edite só esta lista e coloque o arquivo na pasta `fotos/`.
+ * Foto cujo arquivo não existir some da galeria sozinha, então dá para listar antes de ter o arquivo.
+ *
+ * "Compre o look": cada foto mostra, ao ser ampliada, as peças que têm essa mesma foto na `gallery` do produto.
+ * Para ligar uma peça a uma foto sem mexer na `gallery`, use `products` com os slugs (ver `slug` em Product).
+ *
+ * @typedef {Object} Photo
+ * @property {string}   file         Nome do arquivo em fotos/
+ * @property {string}   alt          Descrição da foto (leitores de tela)
+ * @property {string[]} [products]   Slugs de peças que aparecem no look, além das encontradas pela `gallery`
+ */
+const photoshoot = [
+  { file: "ensaio ft 1.png",   alt: "Ensaio de fotos ALUZ 1" },
+  { file: "ensaio ft 2.png",   alt: "Ensaio de fotos ALUZ 2" },
+  { file: "ensaio ft 3.png",   alt: "Ensaio de fotos ALUZ 3" },
+  { file: "ensaio foto 4.png", alt: "Ensaio de fotos ALUZ 4" }
+];
+
+photoshoot.forEach((photo) => {
+  photo.file = withDir(photo.file);
 });

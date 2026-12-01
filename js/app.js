@@ -18,6 +18,8 @@
  *  - Abrir o detalhe do produto (galeria com miniaturas) e a tela de medidas, movendo o foco para o título
  *  - Carrinho: botões "Colocar no carrinho" e "Comprar já", tamanho, quantidade, frete por CEP, total e finalização do pedido no WhatsApp (salvo no localStorage)
  *  - Montar os contatos da barra lateral e a view "Informações" a partir de SITE_INFO (renderStoreInfo)
+ *  - Ensaio de Fotos: galeria vinda de `photoshoot` (data.js), lightbox para ampliar e "Compre o look" (peças da foto)
+ *  - Métricas: trackEvent() avisa o Plausible/Google Analytics sobre as ações importantes (só mede se um desses scripts for adicionado ao index.html)
  *  - Controlar o menu hambúrguer da versão mobile (abre/fecha com botão, Esc, clique fora ou ao escolher uma seção)
  *  - Controlar a intro animada (tempo, clique/tecla para pular, memória por sessão)
  */
@@ -63,6 +65,60 @@ const esc = escapeHTML; // apelido curto para usar dentro das template strings
 
 /** Formata um número como moeda brasileira (ex.: "R$ 440,00"). Fica aqui no topo porque é usada já na carga da página (view "Informações"). */
 const formatBRL = (value) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+// Categoria do produto (sem acento, minúscula) -> forma do desenho placeholder definida no CSS (.garment-*).
+// Categorias que não estão aqui (ex.: "acessório") usam a forma base (um retângulo).
+const GARMENT_SHAPES = { camiseta: "shirt", polo: "polo", casaco: "jaqueta", jaqueta: "jaqueta", moletom: "jaqueta", calca: "calca" };
+
+/**
+ * Desenho placeholder de uma peça (silhueta com o texto "ALUZ"), usado quando ela não tem foto
+ * ou quando o arquivo da foto não carrega.
+ *
+ * @param {Product} product
+ * @returns {string} HTML do placeholder
+ */
+function garmentHTML(product) {
+  const shape = GARMENT_SHAPES[normalizeText(product.category)];
+  return `<div class="garment${shape ? ` garment-${shape}` : ""}" aria-hidden="true"><span class="garment-label">ALUZ</span></div>`;
+}
+
+/**
+ * Unidades disponíveis de uma peça (em um tamanho, se informado). Sem `stock` no produto, não há limite (Infinity).
+ * Com `stock` por tamanho: tamanho ausente conta como 0; sem tamanho escolhido ainda, vale o total da peça.
+ *
+ * @param {Product} product
+ * @param {string} [size]
+ * @returns {number}
+ */
+function getStock(product, size = "") {
+  const stock = product.stock;
+  if (stock === undefined) return Infinity;
+  if (typeof stock === "number") return Math.max(0, stock);
+  if (!size) return stockTotal(stock);
+  return Math.max(0, Number(stock[size]) || 0);
+}
+
+/**
+ * Avisa a ferramenta de métricas (Plausible ou Google Analytics 4) que algo importante aconteceu.
+ * Se nenhum dos dois scripts estiver instalado no index.html, não faz nada: nada é medido nem enviado.
+ *
+ * Eventos usados: clique_contato, avise_drops, add_carrinho, ver_produto, compartilhar, compre_o_look, pedido_whatsapp.
+ *
+ * @param {string} name - Nome do evento
+ * @param {Object<string, string|number>} [params] - Detalhes (ex.: { produto: "Boné Jeans" })
+ * @returns {void}
+ */
+function trackEvent(name, params = {}) {
+  try {
+    if (typeof window.plausible === "function") window.plausible(name, { props: params });
+    if (typeof window.gtag === "function") window.gtag("event", name, params);
+  } catch (error) {
+    // métrica nunca pode atrapalhar a compra
+  }
+}
+
+/** Maior quantidade que cabe no carrinho: o menor entre o limite geral (MAX_QTY) e o estoque. */
+const getMaxQty = (product, size = "") => Math.min(MAX_QTY, getStock(product, size));
 
 
 // ================================= STEP 4: Navegação entre views =================================
@@ -295,7 +351,9 @@ function getBuyButtonHTML(product) {
  * @returns {string[]} Lista vazia quando a peça não tem tamanhos (ex.: boné regulável)
  */
 function getSizes(product) {
-  return Object.keys(product.measures || {});
+  if (product.measures) return Object.keys(product.measures);
+  if (product.stock && typeof product.stock === "object") return Object.keys(product.stock);
+  return [];
 }
 
 /**
@@ -310,7 +368,10 @@ function getSizePickerHTML(product) {
   if (sizes.length === 0 || product.soldOut) return "";
   return `<div class="size-picker" role="group" aria-label="Escolha o tamanho">
       <span class="size-picker-label">Tamanho</span>
-      ${sizes.map((size) => `<button class="size-chip" type="button" data-size="${esc(size)}" aria-pressed="false">${esc(size)}</button>`).join("")}
+      ${sizes.map((size) => {
+        const out = getStock(product, size) < 1; // sem unidade em estoque: o botão fica riscado e não pode ser escolhido
+        return `<button class="size-chip${out ? " is-out" : ""}" type="button" data-size="${esc(size)}" aria-pressed="false"${out ? ` disabled aria-label="${esc(size)} — esgotado" title="Esgotado"` : ""}>${esc(size)}</button>`;
+      }).join("")}
       <p class="size-hint" role="alert" hidden>Escolha um tamanho para continuar.</p>
     </div>`;
 }
@@ -383,10 +444,8 @@ function openProductDetail(product) {
 
   // Foto principal = primeira da galeria; sem fotos, usa o desenho placeholder da categoria
   const image = gallery.length
-    ? `<img src="${esc(gallery[0])}" alt="${esc(product.name)}">`
-    : `<div class="garment garment-${esc(product.category)}" aria-hidden="true">
-         <span class="garment-label">ALUZ</span>
-       </div>`;
+    ? `<img src="${esc(gallery[0])}" alt="${esc(product.name)}" data-slug="${esc(product.slug)}">`
+    : garmentHTML(product);
 
   // Monta todo o HTML do detalhe de uma vez e injeta no container
   productDetail.innerHTML = `
@@ -438,8 +497,15 @@ function openProductDetail(product) {
   productDetail.querySelectorAll(".detail-thumbnail").forEach((thumbnail) => {
     thumbnail.addEventListener("click", () => {
       const photo = gallery[Number(thumbnail.dataset.photoIndex)];     // Foto correspondente à miniatura clicada
-      const mainImage = productDetail.querySelector(".detail-image img"); // <img> da foto principal
-      if (!photo || !mainImage) return;                                // Segurança: nada a fazer se faltar algum dos dois
+      if (!photo) return;                                              // Segurança: nada a fazer sem foto
+      let mainImage = productDetail.querySelector(".detail-image img"); // <img> da foto principal
+      if (!mainImage) {
+        // A foto anterior não carregou e virou silhueta: volta a usar uma <img> para mostrar a foto da miniatura
+        const frame = productDetail.querySelector(".detail-image");
+        frame.querySelector(".garment")?.remove();
+        frame.insertAdjacentHTML("afterbegin", `<img alt="${esc(product.name)}" data-slug="${esc(product.slug)}">`);
+        mainImage = frame.querySelector("img");
+      }
       mainImage.src = photo;
 
       // Destaca somente a miniatura clicada (classe visual + aria-pressed para leitores de tela)
@@ -454,6 +520,7 @@ function openProductDetail(product) {
   // Acessibilidade: leva o foco ao título da peça, para o leitor de tela anunciar a tela nova
   productDetail.querySelector("h2")?.focus();
 
+  trackEvent("ver_produto", { produto: product.name });
   setRoute(`produto/${product.slug}`);
 }
 
@@ -467,6 +534,7 @@ function openProductDetail(product) {
  */
 async function shareProduct(product, button) {
   const url = location.href;
+  trackEvent("compartilhar", { produto: product.name });
   try {
     if (navigator.share) {
       await navigator.share({ title: `${product.name} — ${SITE_NAME}`, url });
@@ -504,8 +572,8 @@ function openMeasures(product) {
   // Imagem de referência: a imagem de medidas; sem ela, a foto principal (ou o desenho placeholder da categoria)
   const referenceImage = product.measureImage || (product.gallery && product.gallery[0]) || product.image;
   const referenceHTML = referenceImage
-    ? `<img src="${esc(referenceImage)}" alt="${product.measureImage ? "Tabela de referência de medidas para " : "Foto de "}${esc(product.name)}">`
-    : `<div class="garment garment-${esc(product.category)}" aria-hidden="true"><span class="garment-label">ALUZ</span></div>`;
+    ? `<img src="${esc(referenceImage)}" alt="${product.measureImage ? "Tabela de referência de medidas para " : "Foto de "}${esc(product.name)}" data-slug="${esc(product.slug)}">`
+    : garmentHTML(product);
 
   // Ativa o modo de medidas e substitui qualquer título de medidas anterior por um novo
   catalogView.classList.add("measure-view");
@@ -595,10 +663,8 @@ function renderProducts() {
   productGrid.innerHTML = visibleProducts.map((product) => {
     // Foto da listagem; sem foto, usa o desenho placeholder da categoria
     const image = product.image
-      ? `<img src="${esc(product.image)}" alt="${esc(product.name)}">`
-      : `<div class="garment garment-${esc(product.category)}" aria-hidden="true">
-           <span class="garment-label">ALUZ</span>
-         </div>`;
+      ? `<img src="${esc(product.image)}" alt="${esc(product.name)}" data-slug="${esc(product.slug)}">`
+      : garmentHTML(product);
 
     return `
       <article class="product-listing${product.soldOut ? " is-sold-out" : ""}" data-slug="${esc(product.slug)}">
@@ -728,6 +794,12 @@ function renderStoreInfo() {
         <p>${esc(item.a)}</p>
       </details>`).join(""), "info-block-wide"]);
   }
+  if (SITE_INFO.dropsList) {
+    const dropsText = "Olá! Quero receber aviso dos próximos drops da ALUZ.";
+    blocks.push(["Avisos de drops", `
+      <p>Quer saber primeiro quando sair peça nova? Entre na lista de avisos pelo WhatsApp.</p>
+      <div class="info-links"><a href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(dropsText)}" ${linkAttrs} data-track="avise_drops">Quero ser avisado</a></div>`]);
+  }
   blocks.push(["Contato", `<div class="info-links">${contactLinks}</div>`]);
 
   infoContent.innerHTML = blocks
@@ -736,6 +808,13 @@ function renderStoreInfo() {
 }
 
 renderStoreInfo();
+
+// Métricas dos botões de contato (WhatsApp, Instagram, E-mail e lista de drops); os botões são recriados, por isso um listener só no document
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("#sidebar-contact a, #info-content .info-links a");
+  if (!link) return;
+  trackEvent(link.dataset.track || "clique_contato", { canal: link.dataset.track ? "WhatsApp (lista de drops)" : link.textContent.trim() });
+});
 
 // ================================= STEP 8.2: Carrinho de compras =================================
 // O carrinho guarda só { name, size, qty } e fica salvo no localStorage (sobrevive ao fechar a aba).
@@ -785,8 +864,10 @@ function loadCart() {
       }))
       .filter((item) => {
         const product = findProduct(item.name);
-        return product && !product.soldOut && (!item.size || getSizes(product).includes(item.size));
-      });
+        // Some do carrinho a peça que acabou, mudou de nome ou ficou sem estoque naquele tamanho
+        return product && !product.soldOut && (!item.size || getSizes(product).includes(item.size)) && getStock(product, item.size) >= 1;
+      })
+      .map((item) => ({ ...item, qty: Math.min(item.qty, getMaxQty(findProduct(item.name), item.size)) })); // nunca mais que o estoque
   } catch (e) {
     return []; // storage bloqueado ou JSON quebrado: começa vazio
   }
@@ -815,10 +896,17 @@ function saveCart() {
  * @returns {void}
  */
 function addToCart(product, size = "") {
+  const max = getMaxQty(product, size);
   const line = cart.find((item) => item.name === product.name && item.size === size);
-  if (line) line.qty = Math.min(MAX_QTY, line.qty + 1);
-  else cart.push({ name: product.name, size, qty: 1 });
+  if (line) {
+    if (line.qty >= max) return false; // já tem todas as unidades disponíveis
+    line.qty += 1;
+  } else {
+    if (max < 1) return false;
+    cart.push({ name: product.name, size, qty: 1 });
+  }
   saveCart();
+  return true;
 }
 
 /**
@@ -981,14 +1069,21 @@ function renderCart() {
     const unit = parsePrice(product.price);
     const photo = product.image || (product.gallery && product.gallery[0]);
     const image = photo
-      ? `<img src="${esc(photo)}" alt="${esc(product.name)}">`
-      : `<div class="garment garment-${esc(product.category)}" aria-hidden="true"><span class="garment-label">ALUZ</span></div>`;
+      ? `<img src="${esc(photo)}" alt="${esc(product.name)}" data-slug="${esc(product.slug)}">`
+      : garmentHTML(product);
+    const maxQty = getMaxQty(product, line.size);
+    const left = getStock(product, line.size);
+    const stockNote = Number.isFinite(left) && left >= 1 && left <= 3
+      ? `<p class="cart-stock-note">${left === 1 ? "Última unidade" : `Últimas ${left} unidades`}</p>` : "";
     const sizes = getSizes(product);
     const sizeSelect = sizes.length ? `
         <label class="cart-size">Tamanho
           <select data-cart-size>
             <option value="">Escolher</option>
-            ${sizes.map((size) => `<option value="${esc(size)}"${size === line.size ? " selected" : ""}>${esc(size)}</option>`).join("")}
+            ${sizes.map((size) => {
+              const out = getStock(product, size) < 1 && size !== line.size; // esgotado (menos o que já está escolhido)
+              return `<option value="${esc(size)}"${size === line.size ? " selected" : ""}${out ? " disabled" : ""}>${esc(size)}${out ? " (esgotado)" : ""}</option>`;
+            }).join("")}
           </select>
         </label>` : "";
 
@@ -997,12 +1092,12 @@ function renderCart() {
         <div class="cart-item-image">${image}</div>
         <div class="cart-item-info">
           <p class="detail-category">${esc(product.category)} / ${esc(product.color)}</p>
-          <h2>${esc(product.name)}</h2>${sizeSelect}
+          <h2>${esc(product.name)}</h2>${sizeSelect}${stockNote}
           <div class="cart-item-row">
             <div class="cart-qty" role="group" aria-label="Quantidade">
               <button type="button" data-cart-qty="-1" aria-label="Diminuir quantidade">−</button>
               <span>${line.qty}</span>
-              <button type="button" data-cart-qty="1" aria-label="Aumentar quantidade">+</button>
+              <button type="button" data-cart-qty="1" aria-label="Aumentar quantidade"${line.qty >= maxQty ? " disabled" : ""}>+</button>
             </div>
             <strong class="cart-item-price">${unit === null ? "a combinar" : formatBRL(unit * line.qty)}</strong>
           </div>
@@ -1281,6 +1376,7 @@ function submitCheckout(form) {
     `Endereço: ${address}`
   ].join("\n");
 
+  trackEvent("pedido_whatsapp", { itens: totals.units, valor: totals.totalText });
   window.open(getOrderLink(message), "_blank", "noopener");
   closeCheckoutModal();
 }
@@ -1320,12 +1416,15 @@ document.addEventListener("click", (event) => {
     return;
   }
 
-  addToCart(product, size);
+  const added = addToCart(product, size);
+  if (added) trackEvent("add_carrinho", { produto: product.name, tamanho: size || "-" });
   if (action === "buy") {
     showView("carrinho"); // "Comprar já": vai direto para o pedido
     closeMenu();
   } else {
-    showCartToast(`${product.name}${size ? ` (${size})` : ""} no carrinho`);
+    showCartToast(added
+      ? `${product.name}${size ? ` (${size})` : ""} no carrinho`
+      : "Você já tem no carrinho todas as unidades disponíveis dessa peça.");
   }
 });
 
@@ -1339,9 +1438,11 @@ cartContent.addEventListener("click", (event) => {
   // O carrinho é redesenhado a cada mudança (saveCart); sem devolver o foco, quem usa o teclado "cai" no topo da página.
   if (button.dataset.cartQty && line) {
     const rowIndex = cart.indexOf(line);
-    line.qty = Math.min(MAX_QTY, Math.max(1, line.qty + Number(button.dataset.cartQty)));
+    line.qty = Math.min(getMaxQty(findProduct(line.name), line.size), Math.max(1, line.qty + Number(button.dataset.cartQty)));
     saveCart();
-    cartContent.querySelector(`[data-cart-index="${rowIndex}"] [data-cart-qty="${button.dataset.cartQty}"]`)?.focus(); // mesmo botão (+ ou −)
+    // Devolve o foco ao mesmo botão (+ ou −); se ele ficou desativado (chegou ao estoque), usa o outro
+    const sameButton = cartContent.querySelector(`[data-cart-index="${rowIndex}"] [data-cart-qty="${button.dataset.cartQty}"]`);
+    (sameButton && !sameButton.disabled ? sameButton : cartContent.querySelector(`[data-cart-index="${rowIndex}"] [data-cart-qty]:not(:disabled)`))?.focus();
   } else if (button.hasAttribute("data-cart-remove") && line) {
     cart.splice(cart.indexOf(line), 1);
     saveCart();
@@ -1363,9 +1464,11 @@ cartContent.addEventListener("change", (event) => {
   const rowIndex = Number(select.closest("[data-cart-index]").dataset.cartIndex);
   const line = cart[rowIndex];
   line.size = select.value;
+  const lineProduct = findProduct(line.name);
+  line.qty = Math.min(line.qty, Math.max(1, getMaxQty(lineProduct, line.size))); // o novo tamanho pode ter menos estoque
   const twin = cart.find((item) => item !== line && item.name === line.name && item.size === line.size);
   if (twin) {
-    twin.qty = Math.min(MAX_QTY, twin.qty + line.qty);
+    twin.qty = Math.min(getMaxQty(lineProduct, twin.size), twin.qty + line.qty);
     cart.splice(cart.indexOf(line), 1);
   }
   saveCart();
@@ -1392,6 +1495,144 @@ cartContent.addEventListener("submit", (event) => {
 });
 
 saveCart(); // desenha o contador do menu com o carrinho salvo
+
+// ================================= STEP 8.3: Ensaio de Fotos (galeria, lightbox e "Compre o look") =================================
+
+const photoshootGallery = document.querySelector("#photoshoot-gallery"); // Container da galeria (preenchido por renderPhotoshoot)
+
+/**
+ * Peças que aparecem em uma foto do ensaio: as que têm essa foto na `gallery` do produto
+ * e as citadas em `photo.products` (por slug). É a base do "Compre o look".
+ *
+ * @param {Photo} photo
+ * @returns {Product[]}
+ */
+function getLookProducts(photo) {
+  return products.filter((product) => (product.gallery || []).includes(photo.file) || (photo.products || []).includes(product.slug));
+}
+
+/**
+ * Desenha a galeria do ensaio a partir de `photoshoot` (data.js). Cada foto é um botão que abre o lightbox;
+ * as que têm peças ligadas ganham o selo "Compre o look".
+ *
+ * @returns {void}
+ */
+function renderPhotoshoot() {
+  photoshootGallery.innerHTML = photoshoot.map((photo, index) => `
+    <figure class="photoshoot-item" data-photo-index="${index}">
+      <button class="photoshoot-open" type="button" aria-label="Ampliar a foto ${index + 1}${getLookProducts(photo).length ? " e ver as peças do look" : ""}">
+        <img src="${esc(photo.file)}" alt="${esc(photo.alt)}" loading="lazy">
+      </button>
+      ${getLookProducts(photo).length ? '<span class="look-tag">Compre o look</span>' : ""}
+      <figcaption>${String(index + 1).padStart(2, "0")}</figcaption>
+    </figure>`).join("");
+}
+
+/** Refaz a numeração (01, 02...) das fotos que continuam visíveis, depois que uma foto sem arquivo é escondida. */
+function renumberPhotoshoot() {
+  photoshootGallery.querySelectorAll(".photoshoot-item:not([hidden]) figcaption").forEach((caption, position) => {
+    caption.textContent = String(position + 1).padStart(2, "0");
+  });
+}
+
+// Lightbox: um <dialog> nativo (já traz foco preso, tecla Esc e fundo escurecido) criado uma vez e reaproveitado por todas as fotos
+const lightbox = document.createElement("dialog");
+lightbox.className = "lightbox";
+lightbox.setAttribute("aria-label", "Foto do ensaio ampliada");
+lightbox.innerHTML = `
+  <div class="lightbox-inner">
+    <button class="lightbox-close" type="button" aria-label="Fechar">×</button>
+    <button class="lightbox-nav lightbox-prev" type="button" aria-label="Foto anterior">‹</button>
+    <figure class="lightbox-figure">
+      <img class="lightbox-image" alt="">
+      <figcaption class="lightbox-count" aria-live="polite"></figcaption>
+    </figure>
+    <button class="lightbox-nav lightbox-next" type="button" aria-label="Próxima foto">›</button>
+    <div class="lightbox-look"></div>
+  </div>`;
+document.body.appendChild(lightbox);
+
+const lightboxImage = lightbox.querySelector(".lightbox-image");
+const lightboxCount = lightbox.querySelector(".lightbox-count");
+const lightboxLook  = lightbox.querySelector(".lightbox-look");
+let lightboxOrder = []; // índices (em `photoshoot`) das fotos visíveis, na ordem da galeria
+let lightboxPos   = 0;  // posição atual dentro de lightboxOrder
+
+/**
+ * Mostra uma foto no lightbox (a navegação dá a volta: depois da última vem a primeira) e lista as peças do look.
+ *
+ * @param {number} position - Posição em lightboxOrder
+ * @returns {void}
+ */
+function showLightboxPhoto(position) {
+  lightboxPos = (position + lightboxOrder.length) % lightboxOrder.length;
+  const photo = photoshoot[lightboxOrder[lightboxPos]];
+  lightboxImage.src = photo.file;
+  lightboxImage.alt = photo.alt;
+  lightboxCount.textContent = `${lightboxPos + 1} / ${lightboxOrder.length}`;
+  lightbox.classList.toggle("is-single", lightboxOrder.length < 2); // com uma foto só, as setas somem
+
+  const look = getLookProducts(photo);
+  lightboxLook.innerHTML = look.length
+    ? `<p class="lightbox-look-title">Compre o look</p>
+       <div class="info-links">${look.map((product) => `<a href="#produto/${esc(product.slug)}" data-look>${esc(product.name)}${product.soldOut ? " — vendido" : ""}</a>`).join("")}</div>`
+    : "";
+}
+
+/**
+ * Abre o lightbox na foto clicada.
+ *
+ * @param {number} photoIndex - Índice da foto em `photoshoot`
+ * @returns {void}
+ */
+function openLightbox(photoIndex) {
+  lightboxOrder = [...photoshootGallery.querySelectorAll(".photoshoot-item:not([hidden])")].map((figure) => Number(figure.dataset.photoIndex));
+  if (lightboxOrder.length === 0) return;
+  lightbox.showModal();
+  showLightboxPhoto(Math.max(0, lightboxOrder.indexOf(photoIndex)));
+}
+
+photoshootGallery.addEventListener("click", (event) => {
+  const figure = event.target.closest(".photoshoot-item");
+  if (figure) openLightbox(Number(figure.dataset.photoIndex));
+});
+
+lightbox.addEventListener("click", (event) => {
+  // O lightbox ocupa a tela toda, então o "fundo escuro" são as áreas vazias ao redor da foto (não a foto, as setas ou os links)
+  if (event.target === lightbox || event.target.matches(".lightbox-inner, .lightbox-figure, .lightbox-look") || event.target.closest(".lightbox-close")) {
+    lightbox.close(); // clique no fundo escuro ou no "×"
+  } else if (event.target.closest(".lightbox-prev")) {
+    showLightboxPhoto(lightboxPos - 1);
+  } else if (event.target.closest(".lightbox-next")) {
+    showLightboxPhoto(lightboxPos + 1);
+  } else {
+    const link = event.target.closest("[data-look]");
+    if (link) {
+      trackEvent("compre_o_look", { produto: link.textContent.replace(" — vendido", "") });
+      lightbox.close(); // o link (#produto/...) segue e o roteador abre a peça
+    }
+  }
+});
+
+lightbox.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowLeft") showLightboxPhoto(lightboxPos - 1);
+  if (event.key === "ArrowRight") showLightboxPhoto(lightboxPos + 1);
+});
+
+// No celular: arrastar o dedo para o lado troca de foto
+let lightboxTouchX = null;
+lightbox.addEventListener("touchstart", (event) => { lightboxTouchX = event.changedTouches[0].clientX; }, { passive: true });
+lightbox.addEventListener("touchend", (event) => {
+  if (lightboxTouchX === null) return;
+  const delta = event.changedTouches[0].clientX - lightboxTouchX;
+  lightboxTouchX = null;
+  if (Math.abs(delta) > 50) showLightboxPhoto(lightboxPos + (delta < 0 ? 1 : -1));
+}, { passive: true });
+
+// Foto que não carrega dentro do lightbox: avisa no contador em vez de deixar a tela vazia
+lightboxImage.addEventListener("error", () => { lightboxCount.textContent += " — foto indisponível"; });
+
+renderPhotoshoot();
 
 // ================================= STEP 9: Eventos e estado inicial =================================
 
@@ -1424,6 +1665,32 @@ searchInput.addEventListener("input", () => {
     renderProducts();
   }
 });
+
+// Foto que não carrega (arquivo ausente ou nome diferente): troca o ícone de imagem quebrada pela silhueta da peça.
+// Vale para as <img> com data-slug (fotos principais) e para as miniaturas (que somem); o evento "error" não "borbulha", por isso a escuta é na fase de captura.
+document.addEventListener("error", (event) => {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement)) return;
+
+  // Miniatura cuja foto não carrega: some, em vez de mostrar o ícone de imagem quebrada
+  const thumbnail = image.closest(".detail-thumbnail");
+  if (thumbnail) {
+    thumbnail.style.display = "none";
+    return;
+  }
+
+  // Foto do ensaio cujo arquivo não existe: some da galeria e a numeração é refeita
+  const figure = image.closest(".photoshoot-item");
+  if (figure) {
+    figure.hidden = true;
+    renumberPhotoshoot();
+    return;
+  }
+
+  if (!image.dataset.slug) return;
+  const product = products.find((item) => item.slug === image.dataset.slug);
+  if (product) image.outerHTML = garmentHTML(product);
+}, true);
 
 // Botão voltar/avançar do navegador (ou um endereço alterado à mão): monta a tela do novo endereço
 window.addEventListener("hashchange", () => {
