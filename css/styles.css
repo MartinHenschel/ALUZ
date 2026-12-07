@@ -254,33 +254,13 @@ button {
 
 /* ===================================== SEÇÃO 5: Área principal ===================================== */
 
-/* Coluna da direita; position: relative serve de referência para a moldura tracejada (::before/::after) */
+/* Coluna da direita */
 .main-area {
   position: relative;
   min-width: 0;
   height: 100vh;
   height: 100dvh;
   background: var(--black);
-}
-
-/* Moldura decorativa dupla (duas bordas tracejadas, uma dentro da outra) desenhada sobre o conteúdo.
-   pointer-events: none faz com que ela não bloqueie cliques nos elementos que estão por baixo. */
-.main-area::before,
-.main-area::after {
-  content: "";
-  position: absolute;
-  z-index: 8;
-  pointer-events: none;
-  border: 2px dashed rgba(244, 241, 232, 0.88);
-}
-
-.main-area::before {
-  inset: 9px;
-}
-
-.main-area::after {
-  inset: 18px;
-  border-color: rgba(244, 241, 232, 0.58);
 }
 
 /* Regra essencial: garante que elementos com o atributo `hidden` realmente sumam, mesmo quando outras
