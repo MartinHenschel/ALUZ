@@ -1159,13 +1159,13 @@ button {
   height: 62%;
 }
 
-/* Faixa de miniaturas, centralizada e rolável na horizontal quando há muitas fotos */
+/* Miniaturas centralizadas; quebram linha para manter todas as fotos visíveis */
 .detail-thumbnails {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
   padding: 10px;
-  overflow-x: auto;
   background: #e8e5dc;
 }
 
@@ -1927,7 +1927,8 @@ body {
 }
 
 /* Seletor de tamanho (detalhe e medidas) */
-.size-picker {
+.size-picker,
+.color-picker {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1944,7 +1945,8 @@ body {
   text-transform: uppercase;
 }
 
-.size-chip {
+.size-chip,
+.color-chip {
   min-width: 42px;
   height: 34px;
   padding: 0 10px;
@@ -1957,11 +1959,13 @@ body {
   cursor: pointer;
 }
 
-.size-chip:hover {
+.size-chip:hover,
+.color-chip:hover {
   border-color: #f4f1e8;
 }
 
-.size-chip.active {
+.size-chip.active,
+.color-chip.active {
   border-color: #f4f1e8;
   background: #f4f1e8;
   color: #080808;
@@ -2095,7 +2099,8 @@ body {
   text-transform: uppercase;
 }
 
-.cart-size {
+.cart-size,
+.cart-color {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2105,14 +2110,16 @@ body {
   text-transform: uppercase;
 }
 
-.cart-size select {
+.cart-size select,
+.cart-color select {
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 0;
   background: #080808;
   color: #f4f1e8;
 }
 
-.cart-size select {
+.cart-size select,
+.cart-color select {
   height: 32px;
   padding: 0 8px;
   font-size: 12px;
@@ -2293,7 +2300,8 @@ body {
     padding: 0 12px;
   }
 
-  .size-chip {
+  .size-chip,
+  .color-chip {
     min-width: 48px;
     height: 44px;
   }
@@ -2303,7 +2311,8 @@ body {
     height: 44px;
   }
 
-  .cart-size select {
+  .cart-size select,
+  .cart-color select {
     height: 44px;
   }
 

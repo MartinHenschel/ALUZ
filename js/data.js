@@ -75,6 +75,7 @@ const UF_NAMES = {
  * @property {boolean}  [soldOut]          Peça vendida: troca o botão de compra por "PEÇA VENDIDA", mostra o selo VENDIDO e esmaece a foto
  * @property {string}   [image]            Arquivo da foto principal (usada na listagem); sem ela, um desenho placeholder é exibido
  * @property {string[]} [gallery]          Fotos do detalhe; a primeira é a foto principal e as demais viram miniaturas
+ * @property {{name: string, gallery: string[]}[]} [colors] Opções de cor; cada uma pode ter sua própria galeria
  * @property {number|Object<string, number>} [stock]  Estoque (opcional). Número = unidades de uma peça sem tamanhos (ex.: boné, 1);
  *                                         objeto = unidades por tamanho (ex.: { P: 0, M: 2, G: 1 }). Com `stock` definido, tamanhos
  *                                         ausentes ou com 0 aparecem como esgotados, o carrinho não passa do estoque e, se não restar
@@ -90,36 +91,70 @@ const UF_NAMES = {
 /** @type {Product[]} Lista de peças do catálogo. Para cadastrar um produto novo, basta adicionar um objeto aqui. */
 const products = [
   {
-    name               : "Camisa polo “EQU1L1BR1UM” V2",
-    category           : "camiseta",
-    color              : "Preto / Branco",
-    price              : "R$ 220,00",
-    image              : "camiseta ying yang.png",
-    gallery            : ["camiseta ying yang.png", "ensaio ft 1.png", "ensaio ft 3.png"],
-    measures           : {
+    name        : "Camiseta Ying Yang ALUZ",
+    category    : "camiseta",
+    color       : "Preto / Off-white",
+    price       : "a informar",
+    image       : "camiseta ying yang/camiseta ying yang/WhatsApp-Image-2026-12-01-at-20.16.05-_1_.webp",
+    gallery     : [
+      "camiseta ying yang/camiseta ying yang/WhatsApp-Image-2026-12-01-at-20.16.05-_1_.webp",
+      "camiseta ying yang/camiseta ying yang/WhatsApp-Image-2026-12-01-at-20.16.05.webp",
+      "camiseta ying yang/camiseta ying yang/WhatsApp-Image-2026-12-01-at-20.16.06.webp",
+      "camiseta ying yang/camiseta ying yang/WhatsApp-Image-2026-12-01-at-20.16.06-_1_.webp"
+    ],
+    description : "Camiseta com composição em preto e off-white e logo ALUZ."
+  },
+  {
+    name        : "Boné ALUZ",
+    category    : "acessório",
+    color       : "Preto",
+    price       : "a informar",
+    image       : "bone/WhatsApp Image 2026-12-01 at 20.16.40.webp",
+    gallery     : [
+      "bone/WhatsApp Image 2026-12-01 at 20.16.40.webp",
+      "bone/WhatsApp Image 2026-12-01 at 20.16.40 (1).webp",
+      "bone/WhatsApp Image 2026-12-01 at 20.16.40 (2).webp"
+    ],
+    description : "Boné preto com etiqueta ALUZ, pespontos contrastantes e aplicações metálicas."
+  },
+  {
+    name        : "Polo ALUZ",
+    category    : "camiseta",
+    color       : "Preto / Branco",
+    price       : "a informar",
+    image       : "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_2_.webp",
+    gallery     : [
+      "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_2_.webp",
+      "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_3_.webp",
+      "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_4_.webp",
+      "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_1_.webp",
+      "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09.webp"
+    ],
+    colors      : [
+      {
+        name    : "Preto",
+        gallery : [
+          "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_2_.webp",
+          "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_3_.webp",
+          "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_1_.webp"
+        ]
+      },
+      {
+        name    : "Branco",
+        gallery : [
+          "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_4_.webp",
+          "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09.webp"
+        ]
+      }
+    ],
+    measures    : {
       P  : { largura: 52, altura: 68 },
       M  : { largura: 56, altura: 72 },
       G  : { largura: 60, altura: 76 },
       GG : { largura: 64, altura: 80 }
     },
-    description       : "Conferir Tamanhos Disponíveis",
+    description : "Polo com logo ALUZ e detalhes de estrelas, disponível em preto e branco.",
     detailDescription : "Camisa feita de malha ponto de Roma com 92% viscose e 7% elastano para um melhor caimento e conforto durante o uso. Patchwork desfiados com estampas em silk-screen na parte frontal e nas costas. Contendo também em toda a camisa costuras duplas para maior resistência e durabilidade. Podendo ocorrer pequenas variações de uma peça para outra."
-  },
-  {
-    name        : "Boné Jeans",
-    category    : "acessório",
-    soldOut     : true,
-    color       : "Jeans",
-    image       : "bone jeans.png",
-    gallery     : ["bone jeans.png", "ensaio ft 2.png"],
-    description : "CADET-CAP UPCYCLING 1/1\nTAM: regulável"
-  },
-  {
-    name     : "Jaqueta Moletom",
-    category : "casaco",
-    color    : "Preto",
-    price    : "a informar",
-    image    : "jaqueta moletom.PNG"
   }
 ];
 
@@ -143,6 +178,11 @@ const withDir = (file) => (file ? IMG_DIR + file : file);
 products.forEach((product) => {
   product.image = withDir(product.image);
   if (product.gallery) product.gallery = product.gallery.map(withDir);
+  if (product.colors) {
+    product.colors.forEach((color) => {
+      color.gallery = color.gallery.map(withDir);
+    });
+  }
 });
 
 /**

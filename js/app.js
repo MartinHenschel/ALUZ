@@ -3,7 +3,7 @@
  *
  * Este arquivo controla toda a interatividade do site da ALUZ (streetwear underground):
  * a navegação entre as seções (com endereço próprio para cada tela), a listagem e a busca de produtos,
- * a página de detalhe de cada peça (galeria, tabela de medidas, tamanho, compartilhar), o carrinho de compras
+ * a página de detalhe de cada peça (galeria, tabela de medidas e tamanho), o carrinho de compras
  * (pedido finalizado pelo WhatsApp) e a animação de introdução (intro) exibida ao abrir o site.
  *
  * Os dados (produtos, WhatsApp, informações da loja, frete) ficam em js/data.js, que precisa ser carregado antes deste.
@@ -101,7 +101,7 @@ function getStock(product, size = "") {
  * Avisa a ferramenta de métricas (Plausible ou Google Analytics 4) que algo importante aconteceu.
  * Se nenhum dos dois scripts estiver instalado no index.html, não faz nada: nada é medido nem enviado.
  *
- * Eventos usados: clique_contato, avise_drops, add_carrinho, ver_produto, compartilhar, compre_o_look, pedido_whatsapp.
+ * Eventos usados: clique_contato, avise_drops, add_carrinho, ver_produto, compre_o_look, pedido_whatsapp.
  *
  * @param {string} name - Nome do evento
  * @param {Object<string, string|number>} [params] - Detalhes (ex.: { produto: "Boné Jeans" })
@@ -370,8 +370,37 @@ function getSizePickerHTML(product) {
         const out = getStock(product, size) < 1; // sem unidade em estoque: o botão fica riscado e não pode ser escolhido
         return `<button class="size-chip${out ? " is-out" : ""}" type="button" data-size="${esc(size)}" aria-pressed="false"${out ? ` disabled aria-label="${esc(size)} — esgotado" title="Esgotado"` : ""}>${esc(size)}</button>`;
       }).join("")}
-      <p class="size-hint" role="alert" hidden>Escolha um tamanho para continuar.</p>
     </div>`;
+}
+
+function getColorOptions(product) {
+  return product.colors || [];
+}
+
+function getColorGallery(product, color = "") {
+  const options = getColorOptions(product);
+  const selected = options.find((option) => option.name === color) || options[0];
+  const gallery = product.gallery || (product.image ? [product.image] : []);
+  return selected ? [...new Set([...selected.gallery, ...gallery])] : gallery;
+}
+
+function getColorPickerHTML(product) {
+  const options = getColorOptions(product);
+  if (options.length === 0 || product.soldOut) return "";
+  return `<div class="color-picker" role="group" aria-label="Escolha a cor">
+     <span class="size-picker-label">Cor</span>
+     ${options.map((option) => `
+       <button class="color-chip" type="button" data-color="${esc(option.name)}" aria-pressed="false">${esc(option.name)}</button>
+     `).join("")}
+    </div>`;
+}
+
+function getGalleryThumbnailButtonsHTML(product, gallery) {
+  return gallery.map((photo, index) => `
+    <button class="detail-thumbnail${index === 0 ? " active" : ""}" type="button" data-photo-index="${index}" aria-label="Ver foto ${index + 1} de ${esc(product.name)}" aria-pressed="${index === 0}">
+     <img src="${esc(photo)}" alt="">
+    </button>
+  `).join("");
 }
 
 /**
@@ -415,12 +444,22 @@ function openProductDetail(product) {
   catalogView.querySelector(".catalog-heading").hidden = true;
 
   // Lista de fotos do detalhe: usa a galeria, ou apenas a imagem principal, ou nada
-  const gallery = product.gallery || (product.image ? [product.image] : []);
+  let gallery = getColorGallery(product);
 
   // Foto principal = primeira da galeria; sem fotos, usa o desenho placeholder da categoria
   const image = gallery.length
     ? `<img src="${esc(gallery[0])}" alt="${esc(product.name)}" data-slug="${esc(product.slug)}">`
     : garmentHTML(product);
+  const setMainImage = (photo) => {
+    let mainImage = productDetail.querySelector(".detail-image img");
+    if (!mainImage) {
+      const frame = productDetail.querySelector(".detail-image");
+      frame.querySelector(".garment")?.remove();
+      frame.insertAdjacentHTML("afterbegin", `<img alt="${esc(product.name)}" data-slug="${esc(product.slug)}">`);
+      mainImage = frame.querySelector("img");
+    }
+    mainImage.src = photo;
+  };
 
   // Monta todo o HTML do detalhe de uma vez e injeta no container
   productDetail.innerHTML = `
@@ -428,11 +467,7 @@ function openProductDetail(product) {
       <div class="detail-image${product.soldOut ? " is-sold-out" : ""}">${image}${getSoldBadgeHTML(product)}</div>
       ${gallery.length > 1 ? `
         <div class="detail-thumbnails" aria-label="Fotos de ${esc(product.name)}">
-          ${gallery.map((photo, index) => `
-            <button class="detail-thumbnail${index === 0 ? " active" : ""}" type="button" data-photo-index="${index}" aria-label="Ver foto ${index + 1} de ${esc(product.name)}" aria-pressed="${index === 0}">
-              <img src="${esc(photo)}" alt="">
-            </button>
-          `).join("")}
+          ${getGalleryThumbnailButtonsHTML(product, gallery)}
         </div>
       ` : ""}
     </div>
@@ -444,7 +479,7 @@ function openProductDetail(product) {
         <p class="product-description">${esc(product.detailDescription || product.description)}</p>
       </div>
       ${hasMeasures(product) ? '<button class="measure-button detail-measure-button" type="button">MEDIDAS/RECOMENDAÇÃO</button>' : ""}
-      <button class="measure-button share-button" type="button">COMPARTILHAR</button>
+      ${getColorPickerHTML(product)}
       ${getSizePickerHTML(product)}
       ${getBuyButtonHTML(product)}
       <div class="detail-meta">
@@ -466,30 +501,45 @@ function openProductDetail(product) {
     productGrid.querySelector(`[data-slug="${product.slug}"] .product-open-button`)?.focus();
   });
   productDetail.querySelector(".detail-measure-button")?.addEventListener("click", () => openMeasures(product));
-  productDetail.querySelector(".share-button").addEventListener("click", (event) => shareProduct(product, event.currentTarget));
-
-  // Miniaturas: ao clicar, troca a foto principal e atualiza o estado "ativo" das miniaturas
-  productDetail.querySelectorAll(".detail-thumbnail").forEach((thumbnail) => {
-    thumbnail.addEventListener("click", () => {
-      const photo = gallery[Number(thumbnail.dataset.photoIndex)];     // Foto correspondente à miniatura clicada
-      if (!photo) return;                                              // Segurança: nada a fazer sem foto
-      let mainImage = productDetail.querySelector(".detail-image img"); // <img> da foto principal
-      if (!mainImage) {
-        // A foto anterior não carregou e virou silhueta: volta a usar uma <img> para mostrar a foto da miniatura
-        const frame = productDetail.querySelector(".detail-image");
-        frame.querySelector(".garment")?.remove();
-        frame.insertAdjacentHTML("afterbegin", `<img alt="${esc(product.name)}" data-slug="${esc(product.slug)}">`);
-        mainImage = frame.querySelector("img");
-      }
-      mainImage.src = photo;
-
-      // Destaca somente a miniatura clicada (classe visual + aria-pressed para leitores de tela)
-      productDetail.querySelectorAll(".detail-thumbnail").forEach((button) => {
-        const isActive = button === thumbnail;
-        button.classList.toggle("active", isActive);
-        button.setAttribute("aria-pressed", String(isActive));
-      });
+  productDetail.querySelector(".detail-gallery").addEventListener("click", (event) => {
+    const thumbnail = event.target.closest(".detail-thumbnail");
+    if (!thumbnail) return;
+    const photo = gallery[Number(thumbnail.dataset.photoIndex)];
+    if (!photo) return;
+    setMainImage(photo);
+    productDetail.querySelectorAll(".detail-thumbnail").forEach((button) => {
+      const isActive = button === thumbnail;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
     });
+  });
+
+  productDetail.querySelector(".color-picker")?.addEventListener("click", (event) => {
+    const colorChip = event.target.closest(".color-chip");
+    if (!colorChip) return;
+    const picker = colorChip.closest(".color-picker");
+    picker.querySelectorAll(".color-chip").forEach((button) => {
+      const isActive = button === colorChip;
+      button.classList.toggle("active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+    });
+    gallery = getColorGallery(product, colorChip.dataset.color);
+    if (gallery.length) setMainImage(gallery[0]);
+
+    const thumbnails = productDetail.querySelector(".detail-thumbnails");
+    if (gallery.length > 1) {
+      const buttons = getGalleryThumbnailButtonsHTML(product, gallery);
+      if (thumbnails) {
+        thumbnails.innerHTML = buttons;
+      } else {
+        productDetail.querySelector(".detail-image").insertAdjacentHTML(
+          "afterend",
+          `<div class="detail-thumbnails" aria-label="Fotos de ${esc(product.name)}">${buttons}</div>`
+        );
+      }
+    } else {
+      thumbnails?.remove();
+    }
   });
 
   // Acessibilidade: leva o foco ao título da peça, para o leitor de tela anunciar a tela nova
@@ -497,31 +547,6 @@ function openProductDetail(product) {
 
   trackEvent("ver_produto", { produto: product.name });
   setRoute(`produto/${product.slug}`);
-}
-
-/**
- * Compartilha o link da peça: usa o menu de compartilhar do celular quando existe;
- * no computador copia o link para a área de transferência (ou mostra o link para copiar à mão).
- *
- * @param {Product} product - Peça aberta
- * @param {HTMLButtonElement} button - Botão clicado (o texto dele confirma "LINK COPIADO")
- * @returns {Promise<void>}
- */
-async function shareProduct(product, button) {
-  const url = location.href;
-  trackEvent("compartilhar", { produto: product.name });
-  try {
-    if (navigator.share) {
-      await navigator.share({ title: `${product.name} — ${SITE_NAME}`, url });
-      return;
-    }
-    await navigator.clipboard.writeText(url);
-    button.textContent = "LINK COPIADO ✓";
-    setTimeout(() => { button.textContent = "COMPARTILHAR"; }, 2000);
-  } catch (error) {
-    if (error && error.name === "AbortError") return; // a pessoa fechou o menu de compartilhar
-    window.prompt("Copie o link da peça:", url);       // sem permissão para copiar automaticamente
-  }
 }
 
 // ================================= STEP 7: Tela de medidas =================================
@@ -803,7 +828,7 @@ function parsePrice(text) {
 /**
  * Lê o carrinho salvo, descartando itens inválidos (peça que não existe mais, vendida ou com tamanho antigo).
  *
- * @returns {{name: string, size: string, qty: number}[]}
+ * @returns {{name: string, size: string, color: string, qty: number}[]}
  */
 function loadCart() {
   try {
@@ -813,12 +838,17 @@ function loadCart() {
       .map((item) => ({
         name: String(item.name),
         size: String(item.size || ""),
+        color: String(item.color || ""),
         qty : Math.min(MAX_QTY, Math.max(1, parseInt(item.qty, 10) || 1))
       }))
       .filter((item) => {
         const product = findProduct(item.name);
+        const colors = getColorOptions(product || {});
         // Some do carrinho a peça que acabou, mudou de nome ou ficou sem estoque naquele tamanho
-        return product && !product.soldOut && (!item.size || getSizes(product).includes(item.size)) && getStock(product, item.size) >= 1;
+        return product && !product.soldOut &&
+          (!item.size || getSizes(product).includes(item.size)) &&
+          (!colors.length || !item.color || colors.some((option) => option.name === item.color)) &&
+          getStock(product, item.size) >= 1;
       })
       .map((item) => ({ ...item, qty: Math.min(item.qty, getMaxQty(findProduct(item.name), item.size)) })); // nunca mais que o estoque
   } catch (e) {
@@ -842,21 +872,22 @@ function saveCart() {
 }
 
 /**
- * Coloca uma unidade da peça no carrinho (soma na linha existente se o produto e o tamanho forem iguais).
+ * Coloca uma unidade da peça no carrinho (soma na linha existente se produto, tamanho e cor forem iguais).
  *
  * @param {Product} product
  * @param {string} [size] - Tamanho escolhido ("" quando a peça não tem tamanho ou ainda não foi escolhido)
+ * @param {string} [color] - Cor escolhida ("" quando o produto não oferece variações de cor)
  * @returns {void}
  */
-function addToCart(product, size = "") {
+function addToCart(product, size = "", color = "") {
   const max = getMaxQty(product, size);
-  const line = cart.find((item) => item.name === product.name && item.size === size);
+  const line = cart.find((item) => item.name === product.name && item.size === size && item.color === color);
   if (line) {
     if (line.qty >= max) return false; // já tem todas as unidades disponíveis
     line.qty += 1;
   } else {
     if (max < 1) return false;
-    cart.push({ name: product.name, size, qty: 1 });
+    cart.push({ name: product.name, size, color, qty: 1 });
   }
   saveCart();
   return true;
@@ -1020,7 +1051,9 @@ function renderCart() {
   const rows = cart.map((line, index) => {
     const product = findProduct(line.name);
     const unit = parsePrice(product.price);
-    const photo = product.image || (product.gallery && product.gallery[0]);
+    const photo = line.color
+      ? getColorGallery(product, line.color)[0]
+      : product.image || (product.gallery && product.gallery[0]);
     const image = photo
       ? `<img src="${esc(photo)}" alt="${esc(product.name)}" data-slug="${esc(product.slug)}">`
       : garmentHTML(product);
@@ -1039,13 +1072,21 @@ function renderCart() {
             }).join("")}
           </select>
         </label>` : "";
+    const colors = getColorOptions(product);
+    const colorSelect = colors.length ? `
+        <label class="cart-color">Cor
+          <select data-cart-color>
+            <option value="">Escolher</option>
+            ${colors.map((option) => `<option value="${esc(option.name)}"${option.name === line.color ? " selected" : ""}>${esc(option.name)}</option>`).join("")}
+          </select>
+        </label>` : "";
 
     return `
       <article class="cart-item" data-cart-index="${index}">
         <div class="cart-item-image">${image}</div>
         <div class="cart-item-info">
           <p class="detail-category">${esc(product.category)} / ${esc(product.color)}</p>
-          <h2>${esc(product.name)}</h2>${sizeSelect}${stockNote}
+          <h2>${esc(product.name)}</h2>${sizeSelect}${colorSelect}${stockNote}
           <div class="cart-item-row">
             <div class="cart-qty" role="group" aria-label="Quantidade">
               <button type="button" data-cart-qty="-1" aria-label="Diminuir quantidade">−</button>
@@ -1108,6 +1149,11 @@ function checkout() {
   const missing = cart.filter((line) => getSizes(findProduct(line.name)).length && !line.size);
   if (missing.length) {
     showCartError(`Escolha o tamanho de: ${[...new Set(missing.map((line) => line.name))].join(", ")}.`);
+    return;
+  }
+  const missingColor = cart.filter((line) => getColorOptions(findProduct(line.name)).length && !line.color);
+  if (missingColor.length) {
+    showCartError(`Escolha a cor de: ${[...new Set(missingColor.map((line) => line.name))].join(", ")}.`);
     return;
   }
   if (!cartShipping || cartShipping.cep !== cartCep.replace(/\D/g, "")) {
@@ -1307,7 +1353,8 @@ function submitCheckout(form) {
     const product = findProduct(line.name);
     const unit = parsePrice(product.price);
     const link = getProductLink(product);
-    return `• ${line.qty}x ${line.name}${line.size ? ` — Tam. ${line.size}` : ""}${product.color ? ` — Cor: ${product.color}` : ""} — ${unit === null ? "preço a combinar" : formatBRL(unit * line.qty)}${link ? `\n  ${link}` : ""}`;
+    const color = line.color || product.color;
+    return `• ${line.qty}x ${line.name}${line.size ? ` — Tam. ${line.size}` : ""}${color ? ` — Cor: ${color}` : ""} — ${unit === null ? "preço a combinar" : formatBRL(unit * line.qty)}${link ? `\n  ${link}` : ""}`;
   });
   const totals = getCartTotals();
   const cep = maskCep(cartShipping.cep);
@@ -1344,7 +1391,6 @@ document.addEventListener("click", (event) => {
       other.classList.toggle("active", other === chip);
       other.setAttribute("aria-pressed", String(other === chip));
     });
-    picker.querySelector(".size-hint").hidden = true;
     return;
   }
 
@@ -1361,22 +1407,20 @@ document.addEventListener("click", (event) => {
   const product = products[Number(trigger.dataset.productIndex)];
   if (!product || product.soldOut) return;
 
-  // Com seletor de tamanho na tela (detalhe/medidas), o tamanho é obrigatório; nos cards ele é escolhido no carrinho
+  // Cor e tamanho podem ser escolhidos no carrinho caso não tenham sido selecionados antes.
   const picker = trigger.closest(".detail-info")?.querySelector(".size-picker");
   const size = picker?.querySelector(".size-chip.active")?.dataset.size || "";
-  if (picker && !size) {
-    picker.querySelector(".size-hint").hidden = false;
-    return;
-  }
+  const colorPicker = trigger.closest(".detail-info")?.querySelector(".color-picker");
+  const color = colorPicker?.querySelector(".color-chip.active")?.dataset.color || "";
 
-  const added = addToCart(product, size);
-  if (added) trackEvent("add_carrinho", { produto: product.name, tamanho: size || "-" });
+  const added = addToCart(product, size, color);
+  if (added) trackEvent("add_carrinho", { produto: product.name, tamanho: size || "-", cor: color || "-" });
   if (action === "buy") {
     showView("carrinho"); // "Comprar já": vai direto para o pedido
     closeMenu();
   } else {
     showCartToast(added
-      ? `${product.name}${size ? ` (${size})` : ""} no carrinho`
+      ? `${product.name}${size ? ` (${size})` : ""}${color ? ` — ${color}` : ""} no carrinho`
       : "Você já tem no carrinho todas as unidades disponíveis dessa peça.");
   }
 });
@@ -1412,6 +1456,21 @@ cartContent.addEventListener("click", (event) => {
 
 // Troca de tamanho de um item; se já existir a mesma peça nesse tamanho, as duas linhas viram uma só
 cartContent.addEventListener("change", (event) => {
+  const colorSelect = event.target.closest("select[data-cart-color]");
+  if (colorSelect) {
+    const rowIndex = Number(colorSelect.closest("[data-cart-index]").dataset.cartIndex);
+    const line = cart[rowIndex];
+    line.color = colorSelect.value;
+    const twin = cart.find((item) => item !== line && item.name === line.name && item.size === line.size && item.color === line.color);
+    if (twin) {
+      twin.qty = Math.min(getMaxQty(findProduct(line.name), twin.size), twin.qty + line.qty);
+      cart.splice(cart.indexOf(line), 1);
+    }
+    saveCart();
+    (cartContent.querySelector(`[data-cart-index="${rowIndex}"] select[data-cart-color]`) || cartContent.querySelector("select[data-cart-color]"))?.focus();
+    return;
+  }
+
   const select = event.target.closest("select[data-cart-size]");
   if (!select) return;
   const rowIndex = Number(select.closest("[data-cart-index]").dataset.cartIndex);
@@ -1419,7 +1478,7 @@ cartContent.addEventListener("change", (event) => {
   line.size = select.value;
   const lineProduct = findProduct(line.name);
   line.qty = Math.min(line.qty, Math.max(1, getMaxQty(lineProduct, line.size))); // o novo tamanho pode ter menos estoque
-  const twin = cart.find((item) => item !== line && item.name === line.name && item.size === line.size);
+  const twin = cart.find((item) => item !== line && item.name === line.name && item.size === line.size && item.color === line.color);
   if (twin) {
     twin.qty = Math.min(getMaxQty(lineProduct, twin.size), twin.qty + line.qty);
     cart.splice(cart.indexOf(line), 1);
