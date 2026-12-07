@@ -122,28 +122,28 @@ const products = [
     category    : "camiseta",
     color       : "Preto / Branco",
     price       : "a informar",
-    image       : "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_2_.webp",
+    image       : "polo/polo/polo_preta_frente.webp",
     gallery     : [
-      "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_2_.webp",
-      "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_3_.webp",
-      "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_4_.webp",
-      "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_1_.webp",
-      "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09.webp"
+      "polo/polo/polo_preta_frente.webp",
+      "polo/polo/polo_preta_frente2.webp",
+      "polo/polo/polo_preta_atras.webp",
+      "polo/polo/polo_branca_frente.webp",
+      "polo/polo/polo_branca_atras.webp"
     ],
     colors      : [
       {
         name    : "Preto",
         gallery : [
-          "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_2_.webp",
-          "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_3_.webp",
-          "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_1_.webp"
+          "polo/polo/polo_preta_frente.webp",
+          "polo/polo/polo_preta_frente2.webp",
+          "polo/polo/polo_preta_atras.webp"
         ]
       },
       {
         name    : "Branco",
         gallery : [
-          "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09-_4_.webp",
-          "polo/polo/WhatsApp-Image-2026-12-01-at-20.15.09.webp"
+          "polo/polo/polo_branca_frente.webp",
+          "polo/polo/polo_branca_atras.webp"
         ]
       }
     ],
