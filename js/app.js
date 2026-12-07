@@ -381,7 +381,7 @@ function getColorGallery(product, color = "") {
   const options = getColorOptions(product);
   const selected = options.find((option) => option.name === color) || options[0];
   const gallery = product.gallery || (product.image ? [product.image] : []);
-  return selected ? [...new Set([...selected.gallery, ...gallery])] : gallery;
+  return selected ? selected.gallery : gallery;
 }
 
 function getColorPickerHTML(product) {
