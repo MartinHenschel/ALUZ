@@ -61,7 +61,7 @@
       gtag("config", "G-XXXXXXXXXX");
     </script> -->
     <!-- Folha de estilos; o parâmetro "?v=" força o navegador a recarregar o CSS após mudanças -->
-    <link rel="stylesheet" href="css/styles.css?v=32" />
+    <link rel="stylesheet" href="css/styles.css?v=36" />
   </head>
   <body>
     <!-- ================================= INTRO: animação de abertura ================================= -->
@@ -134,10 +134,10 @@
       <main class="main-area">
         <!-- VIEW 1 — Produtos (catálogo): começa oculta (hidden) e é mostrada por script.js -->
         <section class="catalog" id="catalog-view" aria-labelledby="catalog-title" hidden>
-          <!-- Cabeçalho do catálogo: título em imagem + contador de peças (#product-count é atualizado por renderProducts) -->
+          <!-- Cabeçalho do catálogo + contador de peças (#product-count é atualizado por renderProducts) -->
           <div class="catalog-heading">
             <div>
-              <h1 id="catalog-title"><img class="catalog-title-image" src="fotos/PRODUTOS.png" alt="Produtos" /></h1>
+              <h1 id="catalog-title">Produtos</h1>
             </div>
             <p class="catalog-count"><span id="product-count">0</span> PEÇAS</p>
           </div>
@@ -160,7 +160,7 @@
         <!-- VIEW 4 — Ensaio de Fotos: galeria estática de 4 fotos, também oculta até ser selecionada -->
         <section class="photoshoot-view" id="photoshoot-view" aria-labelledby="photoshoot-title" hidden>
           <div class="photoshoot-heading">
-            <h1 id="photoshoot-title"><img class="photoshoot-title-image" src="fotos/Ensaio de Fotos.png" alt="Ensaio de fotos" /></h1>
+            <h1 id="photoshoot-title">Ensaio de Fotos</h1>
           </div>
           <!-- A galeria é desenhada por renderPhotoshoot() (js/app.js) a partir da lista `photoshoot` em js/data.js:
                para trocar, acrescentar ou tirar uma foto, edite essa lista. -->
@@ -179,7 +179,7 @@
 
     <!-- Scripts carregados no fim do body para que todos os elementos acima já existam; a ordem importa (data.js primeiro).
          Os parâmetros "?v=" forçam o navegador a recarregar os arquivos após mudanças -->
-    <script src="js/data.js?v=30"></script>
-    <script src="js/app.js?v=32"></script>
+    <script src="js/data.js?v=33"></script>
+    <script src="js/app.js?v=34"></script>
   </body>
 </html>

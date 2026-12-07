@@ -322,6 +322,13 @@ function getProductLink(product) {
  */
 const getPriceLabel = (product) => (product.soldOut ? "VENDIDO" : product.price || "");
 
+const getProductionNoticeHTML = () => {
+  const productionTime = SITE_INFO.productionTime.trim();
+  return productionTime
+    ? `<p class="product-availability">Sob encomenda (sem estoque pronto). Prazo de produção: ${esc(productionTime)}.</p>`
+    : "";
+};
+
 /**
  * Botões de compra de um produto: "COLOCAR NO CARRINHO" e "COMPRAR JÁ".
  * Os cliques são tratados por um único listener no document (STEP 8.2), via `data-cart-action`;
@@ -477,6 +484,7 @@ function openProductDetail(product) {
         <p class="detail-category">${esc(product.category)} / ${esc(product.color)}</p>
         <h2 tabindex="-1">${esc(product.name)}</h2>
         <p class="product-description">${esc(product.detailDescription || product.description)}</p>
+        ${getProductionNoticeHTML()}
       </div>
       ${hasMeasures(product) ? '<button class="measure-button detail-measure-button" type="button">MEDIDAS/RECOMENDAÇÃO</button>' : ""}
       ${getColorPickerHTML(product)}
@@ -650,6 +658,7 @@ function renderProducts() {
           <p class="detail-category">${esc(product.category)} / ${esc(product.color)}</p>
           <h2>${esc(product.name)}</h2>
           <p class="product-description">${esc(product.description)}</p>
+          ${getProductionNoticeHTML()}
           <div class="listing-actions">
             <button class="product-open-button" type="button">VER PRODUTO</button>
             ${getBuyButtonHTML(product)}
@@ -761,8 +770,13 @@ function renderStoreInfo() {
   if (shippingText || shippingList) {
     blocks.push(["Envio e prazo", `${shippingText ? `<p>${esc(shippingText)}</p>` : ""}${shippingList}`]);
   }
-  if (SITE_INFO.returns.trim()) {
-    blocks.push(["Trocas e devoluções", `<p>${esc(SITE_INFO.returns.trim())}</p>`]);
+  const privacyText = SITE_INFO.privacy.trim();
+  if (privacyText) {
+    blocks.push(["Política de privacidade", '<button class="info-policy-button" type="button" data-policy-open="privacy">Ler política</button>']);
+  }
+  const returnsText = SITE_INFO.returns.trim();
+  if (returnsText) {
+    blocks.push(["Trocas e devoluções", '<button class="info-policy-button" type="button" data-policy-open="returns">Ler termos</button>']);
   }
   if (SITE_INFO.faq.length) {
     // <details> abre e fecha sem JavaScript e já funciona com teclado e leitor de tela
@@ -780,9 +794,40 @@ function renderStoreInfo() {
   }
   blocks.push(["Contato", `<div class="info-links">${contactLinks}</div>`]);
 
+  const policies = [
+    ...(privacyText ? [{ id: "privacy", title: "Política de privacidade", text: privacyText }] : []),
+    ...(returnsText ? [{ id: "returns", title: "Trocas e devoluções", text: returnsText }] : [])
+  ];
+  const policyDialogs = policies.map((policy) => `
+    <dialog class="policy-dialog" data-policy-dialog="${policy.id}" aria-labelledby="policy-${policy.id}-title">
+      <div class="policy-dialog-inner">
+        <button class="policy-dialog-close" type="button" data-policy-close aria-label="Fechar">×</button>
+        <h2 id="policy-${policy.id}-title">${esc(policy.title)}</h2>
+        <p>${esc(policy.text)}</p>
+        ${policy.id === "returns" ? `<div class="info-links"><a href="https://wa.me/${WHATSAPP_NUMBER}" ${linkAttrs}>Falar no WhatsApp (47) 98928-8039</a></div>` : ""}
+      </div>
+    </dialog>`).join("");
+
   infoContent.innerHTML = blocks
     .map(([title, body, extra = ""]) => `<section class="info-block ${extra}"><h2>${title}</h2>${body}</section>`)
-    .join("");
+    .join("") + policyDialogs;
+
+  infoContent.addEventListener("click", (event) => {
+    const trigger = event.target.closest("[data-policy-open]");
+    if (trigger) {
+      infoContent.querySelector(`[data-policy-dialog="${trigger.dataset.policyOpen}"]`).showModal();
+      return;
+    }
+
+    const closeButton = event.target.closest("[data-policy-close]");
+    if (closeButton) closeButton.closest("dialog").close();
+  });
+
+  infoContent.querySelectorAll(".policy-dialog").forEach((dialog) => {
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  });
 }
 
 renderStoreInfo();

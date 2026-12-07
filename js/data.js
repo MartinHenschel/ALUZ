@@ -21,7 +21,11 @@ const SITE_INFO = {
   instagram : "aluzlab",   // usuário do Instagram, com ou sem @ (ex.: "aluz.streetwear") -> aparece um botão "Instagram"
   payment   : [],   // formas de pagamento (ex.: ["Pix", "Cartão de crédito em até 3x"]) -> bloco "Pagamento"
   shipping  : "",   // texto extra sobre o envio (ex.: "Enviamos para todo o Brasil pelos Correios.") -> aparece no bloco "Envio e prazo", acima da tabela de frete por região (que vem de SHIPPING)
-  returns   : "",   // política de trocas e devoluções (aceita "\n" para quebrar linha) -> bloco "Trocas e devoluções"
+  productionTime : "7 dias", // prazo de produção dos produtos feitos sob encomenda
+  returns   : `Desistência: você pode desistir da compra em até 7 dias corridos após receber a peça, sem precisar explicar o motivo. Avise pelo WhatsApp (47) 98928-8039. Devolvemos o valor pago, incluindo o frete.
+
+Defeito: se a peça chegar com defeito, avise com fotos pelo mesmo canal. Resolvemos em até 30 dias, conforme o Código de Defesa do Consumidor.`, // política de trocas e devoluções -> bloco "Trocas e devoluções"
+  privacy   : "",     // política de privacidade (aceita "\n" para quebrar linha) -> bloco "Política de privacidade"
   email     : "",   // e-mail da loja (ex.: "contato@aluz.com.br") -> aparece um botão "E-mail" nos contatos
   dropsList : false,// true = mostra em "Informações" o botão "Quero ser avisado" (abre o WhatsApp pedindo entrada na lista de avisos de drops).
                     // Ligue só se você realmente for avisar os clientes: o site apenas recebe o pedido por mensagem, a lista é sua.
@@ -94,7 +98,7 @@ const products = [
     name        : "Camiseta Ying Yang ALUZ",
     category    : "camiseta",
     color       : "Preto / Off-white",
-    price       : "a informar",
+    price       : "R$ 130,00",
     image       : "camiseta ying yang/camiseta ying yang/WhatsApp-Image-2026-12-01-at-20.16.05-_1_.webp",
     gallery     : [
       "camiseta ying yang/camiseta ying yang/WhatsApp-Image-2026-12-01-at-20.16.05-_1_.webp",
@@ -108,7 +112,7 @@ const products = [
     name        : "Boné ALUZ",
     category    : "acessório",
     color       : "Preto",
-    price       : "a informar",
+    price       : "R$ 140,00",
     image       : "bone/WhatsApp Image 2026-12-01 at 20.16.40.webp",
     gallery     : [
       "bone/WhatsApp Image 2026-12-01 at 20.16.40.webp",
@@ -121,7 +125,7 @@ const products = [
     name        : "Polo ALUZ",
     category    : "camiseta",
     color       : "Preto / Branco",
-    price       : "a informar",
+    price       : "R$ 220,00",
     image       : "polo/polo/polo_preta_frente.webp",
     gallery     : [
       "polo/polo/polo_preta_frente.webp",
