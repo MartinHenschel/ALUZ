@@ -888,13 +888,11 @@ button {
   background: rgba(4, 7, 29, 0.3);
 }
 
-/* Quadro quadrado; a foto inteira é ajustada sem cortes */
+/* Foto alinhada à altura do card; o corte central remove as margens vazias */
 .listing-image {
   position: relative; /* referência para o selo VENDIDO */
   width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-  align-self: start;
+  align-self: stretch;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -907,7 +905,7 @@ button {
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center;
 }
 
@@ -1196,7 +1194,8 @@ button {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: center;
 }
 
 /* Tamanho do desenho placeholder na tela de detalhe */
@@ -1238,7 +1237,8 @@ button {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: center;
 }
 
 /* Coluna de informações; padding-top grande abre espaço para o botão "voltar" posicionado de forma absoluta */
@@ -2092,7 +2092,8 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: center;
 }
 
 .cart-item-info {
