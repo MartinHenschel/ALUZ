@@ -13,12 +13,12 @@
  * Main functionality:
  *  - Referenciar os elementos do DOM usados pelo site (busca, grid, detalhe, views, botões)
  *  - Navegar por URL (#produtos, #produto/<slug>, #carrinho...): botão voltar, links compartilháveis e título da aba por seção
- *  - Alternar entre as views: "Produtos", "Carrinho" e "Informações"; "Ensaio de Fotos" rola até o fim do catálogo
+ *  - Alternar entre as views: "Produtos", "Ensaio de Fotos", "Carrinho" e "Informações"
  *  - Renderizar a lista de produtos com filtro por texto digitado na busca
  *  - Abrir o detalhe do produto (galeria com miniaturas) e a tela de medidas, movendo o foco para o título
  *  - Carrinho: botões "Colocar no carrinho" e "Comprar já", tamanho, quantidade, frete por CEP, total e finalização do pedido no WhatsApp (salvo no localStorage)
  *  - Montar os contatos da barra lateral e a view "Informações" a partir de SITE_INFO (renderStoreInfo)
- *  - Ensaio de Fotos: galeria vinda de `photoshoot` (data.js), lightbox para ampliar e "Compre o look" (peças da foto)
+ *  - Ensaio de Fotos: galeria vinda de `photoshoot` (data.js) e lightbox para ampliar
  *  - Métricas: trackEvent() avisa o Plausible/Google Analytics sobre as ações importantes (só mede se um desses scripts for adicionado ao index.html)
  *  - Controlar o menu hambúrguer da versão mobile (abre/fecha com botão, Esc, clique fora ou ao escolher uma seção)
  *  - Controlar a intro animada (tempo, clique/tecla para pular, memória por sessão)
@@ -36,7 +36,7 @@ const homeView           = document.querySelector("#home-view");             // 
 const homePhotosTrack    = document.querySelector("#home-photos-track");     // Fotos horizontais do ensaio na home
 const homeProducts       = document.querySelector("#home-products");         // Cards das opções de cor da polo de um produto
 const catalogView        = document.querySelector("#catalog-view");         // View "Produtos" (catálogo)
-const photoshootSection  = document.querySelector("#photoshoot-section");   // Seção do ensaio no fim do catálogo
+const photoshootSection  = document.querySelector("#photoshoot-section");   // View independente do ensaio de fotos
 const infoView           = document.querySelector("#info-view");            // View "Informações"
 const infoContent        = document.querySelector("#info-content");         // Container dos blocos da view "Informações" (preenchido por renderStoreInfo)
 const sidebarContact     = document.querySelector("#sidebar-contact");      // Links de contato no fim da barra lateral (preenchido por renderStoreInfo)
@@ -104,7 +104,7 @@ function getStock(product, size = "") {
  * Avisa a ferramenta de métricas (Plausible ou Google Analytics 4) que algo importante aconteceu.
  * Se nenhum dos dois scripts estiver instalado no index.html, não faz nada: nada é medido nem enviado.
  *
- * Eventos usados: clique_contato, avise_drops, add_carrinho, ver_produto, compre_o_look, pedido_whatsapp.
+ * Eventos usados: clique_contato, avise_drops, add_carrinho, ver_produto, pedido_whatsapp.
  *
  * @param {string} name - Nome do evento
  * @param {Object<string, string|number>} [params] - Detalhes (ex.: { produto: "Boné Jeans" })
@@ -132,7 +132,8 @@ const getMaxQty = (product, size = "") => Math.min(MAX_QTY, getStock(product, si
  * Ao entrar no catálogo, fecha qualquer detalhe aberto e redesenha a lista.
  *
  * Args:
- * @param {"pronto-entrega"|"carrinho"|"ensaio-fotos"|"informacoes"} viewName - Identificador da view (valor do `data-view` dos botões)
+ * @param {"inicio"|"pronto-entrega"|"carrinho"|"ensaio-fotos"|"informacoes"} viewName - Identificador da view (valor do `data-view` dos botões)
+ * @param {boolean} [updateRoute=true] - Atualiza o hash da URL junto com a view
  *
  * @returns {void}
  *
@@ -141,11 +142,12 @@ const getMaxQty = (product, size = "") => Math.min(MAX_QTY, getStock(product, si
  *  - Alterna a classe `active` nos botões da barra lateral
  *  - Pode chamar closeProductDetail() e renderProducts() (que alteram o DOM)
  */
-function showView(viewName) {
-  // Produtos e ensaio compartilham o catálogo; a opção do ensaio apenas leva a rolagem até sua seção
-  const catalogMode = viewName === "pronto-entrega" || viewName === "ensaio-fotos";
+function showView(viewName, updateRoute = true) {
+  const catalogMode = viewName === "pronto-entrega";
+  const photoshootMode = viewName === "ensaio-fotos";
   homeView.hidden = viewName !== "inicio";
   catalogView.hidden = !catalogMode;
+  photoshootSection.hidden = !photoshootMode;
   infoView.hidden = viewName !== "informacoes";
   cartView.hidden = viewName !== "carrinho";
 
@@ -154,22 +156,18 @@ function showView(viewName) {
     button.classList.toggle("active", button.dataset.view === viewName);
   });
 
-  // Ao abrir o catálogo ou o ensaio: garante que nenhum detalhe esteja aberto e redesenha a lista
+  // Ao abrir o catálogo: fecha qualquer detalhe e redesenha a lista
   if (catalogMode) {
     closeProductDetail(false);
     renderProducts();
-    if (viewName === "pronto-entrega") {
-      catalogView.scrollTop = 0;
-    } else {
-      photoshootSection.scrollIntoView({ block: "start", behavior: "smooth" });
-    }
+    catalogView.scrollTop = 0;
   }
 
   // Ao abrir o carrinho: redesenha os itens (o conteúdo pode ter mudado desde a última visita)
   if (viewName === "carrinho") renderCart();
 
   // Mantém o endereço (#produtos, #carrinho etc.) e o título da aba em sincronia com a view aberta
-  if (VIEW_ROUTES[viewName]) setRoute(VIEW_ROUTES[viewName]);
+  if (updateRoute && VIEW_ROUTES[viewName]) setRoute(VIEW_ROUTES[viewName]);
 }
 
 /**
@@ -190,7 +188,6 @@ function closeProductDetail(updateRoute = true) {
   productDetail.hidden = true;
   productDetail.classList.remove("visible");
   productGrid.hidden = false;
-  photoshootSection.hidden = false;
   catalogView.classList.remove("measure-view");
   catalogView.querySelector(".measure-heading")?.remove(); // "?." evita erro quando o título de medidas não existe
   catalogView.querySelector(".catalog-heading").hidden = false;
@@ -510,7 +507,6 @@ function openProductDetail(product, selectedColor = "") {
   productDetail.hidden = false;
   productDetail.classList.add("visible");
   productGrid.hidden = true;
-  photoshootSection.hidden = true;
 
   // Os botões acima foram criados agora (via innerHTML), então os listeners são ligados aqui
   productDetail.querySelector(".detail-back").addEventListener("click", () => {
@@ -602,7 +598,6 @@ function openMeasures(product) {
   productDetail.hidden = false;
   productDetail.classList.add("visible");
   productGrid.hidden = true;
-  photoshootSection.hidden = true;
 
   // Acessibilidade: foco no título da tela de medidas
   measureHeading.querySelector("h1").focus();
@@ -1564,36 +1559,22 @@ cartContent.addEventListener("submit", (event) => {
 
 saveCart(); // desenha o contador do menu com o carrinho salvo
 
-// ================================= STEP 8.3: Ensaio de Fotos (galeria, lightbox e "Compre o look") =================================
+// ================================= STEP 8.3: Ensaio de Fotos (galeria e lightbox) =================================
 
 const photoshootGallery = document.querySelector("#photoshoot-gallery"); // Container da galeria (preenchido por renderPhotoshoot)
 
 /**
- * Peças que aparecem em uma foto do ensaio: as que têm essa foto na `gallery` do produto
- * e as citadas em `photo.products` (por slug). É a base do "Compre o look".
- *
- * @param {Photo} photo
- * @returns {Product[]}
- */
-function getLookProducts(photo) {
-  return products.filter((product) => (product.gallery || []).includes(photo.file) || (photo.products || []).includes(product.slug));
-}
-
-/**
- * Desenha a galeria do ensaio a partir de `photoshoot` (data.js). Uma peça vinculada abre direto;
- * várias peças abrem o seletor "Compre o look". Fotos sem vínculo abrem no lightbox.
+ * Desenha a galeria do ensaio a partir de `photoshoot` (data.js).
  *
  * @returns {void}
  */
 function renderPhotoshoot() {
   photoshootGallery.innerHTML = photoshoot.map((photo, index) => {
-    const look = getLookProducts(photo);
     return `
       <figure class="photoshoot-item" data-photo-index="${index}">
-        <button class="photoshoot-open" type="button" aria-label="Abrir a foto ${index + 1}${look.length ? " e escolher as peças do look" : ""}">
+        <button class="photoshoot-open" type="button" aria-label="Abrir a foto ${index + 1}">
           <img src="${esc(photo.file)}" alt="${esc(photo.alt)}" loading="lazy">
         </button>
-        ${look.length ? '<span class="look-tag">Compre o look</span>' : ""}
         <figcaption>${String(index + 1).padStart(2, "0")}</figcaption>
       </figure>`;
   }).join("");
@@ -1603,13 +1584,24 @@ function renderHome() {
   const product = products.find((item) => item.slug === "polo-aluz");
   if (!product) throw new Error("O produto Polo ALUZ é necessário para montar os cards da página inicial.");
 
-  homePhotosTrack.innerHTML = photoshoot.map((photo, index) => `
+  const homePhotoItems = photoshoot.map((photo, index) => `
     <figure class="home-photo-item" data-photo-index="${index}">
       <button class="home-photo-open" type="button" aria-label="Ampliar foto ${index + 1} do ensaio">
         <img src="${esc(photo.file)}" alt="${esc(photo.alt)}" draggable="false">
       </button>
     </figure>
   `).join("");
+  const homePhotoCopies = photoshoot.map((photo, index) => `
+    <figure class="home-photo-item" data-photo-index="${index}">
+      <button class="home-photo-open" type="button" tabindex="-1" aria-hidden="true">
+        <img src="${esc(photo.file)}" alt="" draggable="false">
+      </button>
+    </figure>
+  `).join("");
+  homePhotosTrack.innerHTML = `
+    <div class="home-photo-group">${homePhotoItems}</div>
+    <div class="home-photo-group home-photo-copy-group" aria-hidden="true">${homePhotoCopies}</div>
+  `;
 
   homeProducts.innerHTML = (product.colors || []).map((color) => {
     const gallery = getColorGallery(product, color.name);
@@ -1657,18 +1649,16 @@ lightbox.innerHTML = `
       <figcaption class="lightbox-count" aria-live="polite"></figcaption>
     </figure>
     <button class="lightbox-nav lightbox-next" type="button" aria-label="Próxima foto">›</button>
-    <div class="lightbox-look"></div>
   </div>`;
 document.body.appendChild(lightbox);
 
 const lightboxImage = lightbox.querySelector(".lightbox-image");
 const lightboxCount = lightbox.querySelector(".lightbox-count");
-const lightboxLook  = lightbox.querySelector(".lightbox-look");
 let lightboxOrder = []; // índices (em `photoshoot`) das fotos visíveis, na ordem da galeria
 let lightboxPos   = 0;  // posição atual dentro de lightboxOrder
 
 /**
- * Mostra uma foto no lightbox (a navegação dá a volta: depois da última vem a primeira) e lista as peças do look.
+ * Mostra uma foto no lightbox (a navegação dá a volta: depois da última vem a primeira).
  *
  * @param {number} position - Posição em lightboxOrder
  * @returns {void}
@@ -1680,12 +1670,6 @@ function showLightboxPhoto(position) {
   lightboxImage.alt = photo.alt;
   lightboxCount.textContent = `${lightboxPos + 1} / ${lightboxOrder.length}`;
   lightbox.classList.toggle("is-single", lightboxOrder.length < 2); // com uma foto só, as setas somem
-
-  const look = getLookProducts(photo);
-  lightboxLook.innerHTML = look.length
-    ? `<p class="lightbox-look-title">Compre o look</p>
-       <div class="info-links">${look.map((product) => `<a href="#produto/${esc(product.slug)}" data-look>${esc(product.name)}${product.soldOut ? " — vendido" : ""}</a>`).join("")}</div>`
-    : "";
 }
 
 /**
@@ -1704,15 +1688,7 @@ function openLightbox(photoIndex) {
 photoshootGallery.addEventListener("click", (event) => {
   const figure = event.target.closest(".photoshoot-item");
   if (!figure) return;
-
-  const photoIndex = Number(figure.dataset.photoIndex);
-  const look = getLookProducts(photoshoot[photoIndex]);
-  if (look.length === 1) {
-    trackEvent("compre_o_look", { produto: look[0].name });
-    openProductDetail(look[0]);
-    return;
-  }
-  openLightbox(photoIndex);
+  openLightbox(Number(figure.dataset.photoIndex));
 });
 
 let homeDragPointerId = null;
@@ -1742,6 +1718,7 @@ homePhotosTrack.addEventListener("pointermove", (event) => {
   if (homeDragMoved) {
     event.preventDefault();
     homePhotosTrack.scrollLeft = homeDragStartScroll - distance;
+    homeAutoScrollPosition = homePhotosTrack.scrollLeft;
   }
 });
 
@@ -1750,8 +1727,15 @@ homePhotosTrack.addEventListener("pointerup", (event) => {
   if (homeDragTarget.hasPointerCapture(event.pointerId)) homeDragTarget.releasePointerCapture(event.pointerId);
   homePhotosTrack.classList.remove("is-dragging");
   if (homeDragMoved) {
-    const slide = Math.round(homePhotosTrack.scrollLeft / homePhotosTrack.clientWidth);
-    homePhotosTrack.scrollTo({ left: slide * homePhotosTrack.clientWidth, behavior: "smooth" });
+    const firstPhoto = homePhotosTrack.querySelector(".home-photo-item:not([hidden])");
+    if (firstPhoto) {
+      const gap = Number.parseFloat(getComputedStyle(firstPhoto.parentElement).columnGap) || 0;
+      const photoWidth = firstPhoto.getBoundingClientRect().width;
+      const photoStep = photoWidth + gap;
+      const photoIndex = Math.round(homePhotosTrack.scrollLeft / photoStep);
+      homePhotosTrack.scrollLeft = photoIndex * photoStep;
+      homeAutoScrollPosition = homePhotosTrack.scrollLeft;
+    }
   }
   homeDragPointerId = null;
   homeDragTarget = null;
@@ -1774,20 +1758,98 @@ homePhotosTrack.addEventListener("click", (event) => {
   if (photo) openLightbox(Number(photo.dataset.photoIndex));
 });
 
+let homeAutoPaused = false;
+let homePointerHover = false;
+let homeTouchActive = false;
+let homeFocusWithin = false;
+let homeAutoScrollPosition = null;
+let homeAutoLastFrame = 0;
+let homeAutoFrame = 0;
+const homeMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function updateHomeAutoPause() {
+  const shouldPause = homePointerHover || homeTouchActive || homeFocusWithin;
+  if (shouldPause && !homeAutoPaused) homeAutoScrollPosition = homePhotosTrack.scrollLeft;
+  homeAutoPaused = shouldPause;
+}
+
+function animateHomePhotos(timestamp) {
+  const elapsed = homeAutoLastFrame ? Math.min(timestamp - homeAutoLastFrame, 50) : 0;
+  homeAutoLastFrame = timestamp;
+
+  const groups = homePhotosTrack.querySelectorAll(".home-photo-group");
+  if (!homeAutoPaused && !document.hidden && groups.length > 1 && elapsed > 0) {
+    const trackLeft = homePhotosTrack.getBoundingClientRect().left;
+    const loopWidth = groups[1].getBoundingClientRect().left - trackLeft + homePhotosTrack.scrollLeft;
+    if (loopWidth > 0) {
+      if (homeAutoScrollPosition === null || homeAutoScrollPosition >= loopWidth) {
+        homeAutoScrollPosition = homePhotosTrack.scrollLeft % loopWidth;
+      }
+      homeAutoScrollPosition = (homeAutoScrollPosition + elapsed * 0.03) % loopWidth;
+      homePhotosTrack.scrollLeft = homeAutoScrollPosition;
+    }
+  }
+
+  homeAutoFrame = requestAnimationFrame(animateHomePhotos);
+}
+
+homePhotosTrack.addEventListener("pointerenter", (event) => {
+  if (event.pointerType === "mouse") {
+    homePointerHover = true;
+    updateHomeAutoPause();
+  }
+});
+
+homePhotosTrack.addEventListener("pointerleave", (event) => {
+  if (event.pointerType === "mouse") {
+    homePointerHover = false;
+    updateHomeAutoPause();
+  }
+});
+
+homePhotosTrack.addEventListener("focusin", () => {
+  homeFocusWithin = true;
+  updateHomeAutoPause();
+});
+homePhotosTrack.addEventListener("focusout", (event) => {
+  if (!homePhotosTrack.contains(event.relatedTarget)) {
+    homeFocusWithin = false;
+    updateHomeAutoPause();
+  }
+});
+homePhotosTrack.addEventListener("touchstart", () => {
+  homeTouchActive = true;
+  updateHomeAutoPause();
+}, { passive: true });
+homePhotosTrack.addEventListener("touchend", () => {
+  homeAutoScrollPosition = homePhotosTrack.scrollLeft;
+  homeTouchActive = false;
+  updateHomeAutoPause();
+}, { passive: true });
+homePhotosTrack.addEventListener("touchcancel", () => {
+  homeAutoScrollPosition = homePhotosTrack.scrollLeft;
+  homeTouchActive = false;
+  updateHomeAutoPause();
+}, { passive: true });
+
+homeMotionPreference.addEventListener("change", (event) => {
+  if (event.matches) {
+    cancelAnimationFrame(homeAutoFrame);
+    homeAutoFrame = 0;
+    homeAutoLastFrame = 0;
+  } else if (homeAutoFrame === 0) {
+    homeAutoFrame = requestAnimationFrame(animateHomePhotos);
+  }
+});
+
 lightbox.addEventListener("click", (event) => {
-  // O lightbox ocupa a tela toda, então o "fundo escuro" são as áreas vazias ao redor da foto (não a foto, as setas ou os links)
-  if (event.target === lightbox || event.target.matches(".lightbox-inner, .lightbox-figure, .lightbox-look") || event.target.closest(".lightbox-close")) {
+  // O lightbox ocupa a tela toda, então as áreas vazias ao redor da foto também fecham a janela
+  if (event.target === lightbox || event.target.matches(".lightbox-inner, .lightbox-figure") || event.target.closest(".lightbox-close")) {
     lightbox.close(); // clique no fundo escuro ou no "×"
   } else if (event.target.closest(".lightbox-prev")) {
     showLightboxPhoto(lightboxPos - 1);
   } else if (event.target.closest(".lightbox-next")) {
     showLightboxPhoto(lightboxPos + 1);
-  } else {
-    const link = event.target.closest("[data-look]");
-    if (link) {
-      trackEvent("compre_o_look", { produto: link.textContent.replace(" — vendido", "") });
-      lightbox.close(); // o link (#produto/...) segue e o roteador abre a peça
-    }
   }
 });
 
@@ -1811,6 +1873,7 @@ lightboxImage.addEventListener("error", () => { lightboxCount.textContent += " �
 
 renderPhotoshoot();
 renderHome();
+if (!homeMotionPreference.matches) homeAutoFrame = requestAnimationFrame(animateHomePhotos);
 
 // ================================= STEP 9: Eventos e estado inicial =================================
 

@@ -534,15 +534,15 @@ button {
   padding-bottom: 14px;
 }
 
-/* ===================================== SEÇÃO 7: Ensaio de Fotos no catálogo ===================================== */
+/* ===================================== SEÇÃO 7: View "Ensaio de Fotos" ===================================== */
 
 .photoshoot-section {
-  min-height: calc(100vh - var(--header-height));
-  min-height: calc(100dvh - var(--header-height));
-  margin-top: 56px;
-  padding-top: 34px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  scroll-margin-top: 16px;
+  height: calc(100vh - var(--header-height));
+  height: calc(100dvh - var(--header-height));
+  overflow-y: auto;
+  padding: 28px 34px 48px 50px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 
 /* Cabeçalho com o título e a linha divisória abaixo */
@@ -626,21 +626,6 @@ button {
   display: none; /* foto cujo arquivo não existe */
 }
 
-/* Selo no canto da foto quando há peças ligadas a ela */
-.look-tag {
-  position: absolute;
-  left: 12px;
-  bottom: 10px;
-  padding: 5px 9px;
-  background: #f4f1e8;
-  color: #080808;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  pointer-events: none;
-}
-
 /* ------------------------------ Lightbox (foto ampliada) ------------------------------ */
 .lightbox {
   width: 100vw;
@@ -663,7 +648,7 @@ button {
   position: relative;
   height: 100%;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   padding: 64px 72px 20px;
 }
 
@@ -728,30 +713,6 @@ button {
 
 .lightbox.is-single .lightbox-nav {
   display: none;
-}
-
-/* "Compre o look": peças da foto, como botões de contorno abaixo da imagem */
-.lightbox-look {
-  min-height: 0;
-  padding-top: 8px;
-  text-align: center;
-}
-
-.lightbox-look:empty {
-  display: none;
-}
-
-.lightbox-look-title {
-  margin: 0 0 8px;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-
-.lightbox-look .info-links {
-  justify-content: center;
 }
 
 @media (max-width: 700px) {
@@ -1604,6 +1565,7 @@ body {
 
   /* As telas principais passam a ter 100% da altura da área principal */
   .catalog,
+  .photoshoot-section,
   .info-view {
     height: 100%;
   }
@@ -1625,11 +1587,6 @@ body {
   /* Catálogo */
   .catalog {
     padding: 28px 28px 48px;
-  }
-
-  .photoshoot-section {
-    min-height: calc(100vh - 56px);
-    min-height: calc(100dvh - 56px);
   }
 
   .catalog-heading {
@@ -1715,8 +1672,7 @@ body {
   }
 
   .photoshoot-section {
-    margin-top: 42px;
-    padding-top: 24px;
+    padding: 26px 26px 44px;
   }
 
   .photoshoot-heading h1 {
@@ -2756,11 +2712,13 @@ body {
   height: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(244, 241, 232, 0.65) rgba(255, 255, 255, 0.12);
+  scrollbar-width: none;
   touch-action: pan-x;
   cursor: grab;
+}
+
+.home-photos-track::-webkit-scrollbar {
+  display: none;
 }
 
 .home-photos-track:active {
@@ -2768,17 +2726,25 @@ body {
 }
 
 .home-photos-track.is-dragging {
-  scroll-snap-type: none;
   cursor: grabbing;
 }
 
-.home-photo-item {
+.home-photo-group {
+  display: flex;
   flex: 0 0 100%;
+  min-width: 0;
+  height: 100%;
+  gap: 4px;
+  padding-right: 4px;
+  box-sizing: border-box;
+}
+
+.home-photo-item {
+  flex: 0 0 calc((100% - 12px) / 4);
   min-width: 0;
   height: 100%;
   margin: 0;
   overflow: hidden;
-  scroll-snap-align: start;
 }
 
 .home-photo-open {
@@ -2795,12 +2761,24 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   object-position: center;
 }
 
 .home-photo-item[hidden] {
   display: none;
+}
+
+@media (max-width: 1300px) and (min-width: 1001px) {
+  .home-photo-group {
+    flex-basis: 133.333%;
+  }
+}
+
+@media (max-width: 1000px) and (min-width: 701px) {
+  .home-photo-group {
+    flex-basis: 200%;
+  }
 }
 
 .home-photos-hint {
@@ -2814,6 +2792,12 @@ body {
   font-weight: 800;
   letter-spacing: 0.08em;
   pointer-events: none;
+}
+
+@media (min-width: 1301px) {
+  .home-photos-hint {
+    display: none;
+  }
 }
 
 .home-products {
@@ -2855,12 +2839,21 @@ body {
   transition: transform 0.35s ease;
 }
 
+.home-product-card[data-color="Branco"] .home-product-image {
+  background: #080808;
+}
+
 .home-product-card[data-color="Branco"] .home-product-image img {
-  object-fit: cover;
+  object-fit: contain;
+  transform: scale(2);
 }
 
 .home-product-card:hover .home-product-image img {
   transform: scale(1.035);
+}
+
+.home-product-card[data-color="Branco"]:hover .home-product-image img {
+  transform: scale(2.035);
 }
 
 .home-product-copy {
@@ -2913,6 +2906,20 @@ body {
   .home-products {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+  }
+
+  .home-photos-track {
+    gap: 0;
+  }
+
+  .home-photo-group {
+    flex-basis: 400%;
+    gap: 0;
+    padding-right: 0;
+  }
+
+  .home-photo-item {
+    flex-basis: 25%;
   }
 
   .home-product-card {

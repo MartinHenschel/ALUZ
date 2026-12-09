@@ -239,19 +239,15 @@ products.forEach((product) => {
  * Para trocar, acrescentar ou tirar uma foto, edite só esta lista e coloque o arquivo na pasta `fotos/`.
  * Foto cujo arquivo não existir some da galeria sozinha, então dá para listar antes de ter o arquivo.
  *
- * "Compre o look": cada foto mostra, ao ser ampliada, as peças que têm essa mesma foto na `gallery` do produto.
- * Para ligar uma peça a uma foto sem mexer na `gallery`, use `products` com os slugs (ver `slug` em Product).
- *
  * @typedef {Object} Photo
  * @property {string}   file         Nome do arquivo em fotos/
  * @property {string}   alt          Descrição da foto (leitores de tela)
- * @property {string[]} [products]   Slugs de peças que aparecem no look, além das encontradas pela `gallery`
  */
 const photoshoot = [
-  { file: "polo_ ensaio.png",  alt: "Ensaio de fotos ALUZ 1", products: ["camiseta-ying-yang-aluz", "polo-aluz"] },
-  { file: "polo_ensaio2.png",  alt: "Ensaio de fotos ALUZ 2", products: ["camiseta-ying-yang-aluz", "polo-aluz"] },
-  { file: "polo_ensaio3.png",  alt: "Ensaio de fotos ALUZ 3", products: ["camiseta-ying-yang-aluz", "polo-aluz"] },
-  { file: "polo_ensaio4.png",  alt: "Ensaio de fotos ALUZ 4", products: ["camiseta-ying-yang-aluz", "polo-aluz"] }
+  { file: "polo_ ensaio.png",  alt: "Ensaio de fotos ALUZ 1" },
+  { file: "polo_ensaio2.png",  alt: "Ensaio de fotos ALUZ 2" },
+  { file: "polo_ensaio3.png",  alt: "Ensaio de fotos ALUZ 3" },
+  { file: "polo_ensaio4.png",  alt: "Ensaio de fotos ALUZ 4" }
 ];
 
 photoshoot.forEach((photo) => {
