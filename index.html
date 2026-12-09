@@ -9,7 +9,7 @@
    - Intro animada de abertura (#intro), exibida uma vez por sessão
    - Barra lateral com logo, campo de busca e navegação entre as seções
    - Em telas até 900px a barra lateral vira uma barra no topo, com botão hambúrguer (.menu-toggle) que abre o menu (#sidebar-menu)
-   - Quatro views alternadas por script.js: "Produtos", "Carrinho", "Ensaio de Fotos" e "Informações"
+   - Navegação por "Produtos", "Carrinho", "Ensaio de Fotos" e "Informações"; o ensaio fica no fim do catálogo
    - Carrinho (#cart-view): itens, tamanhos, quantidades, cálculo de frete por CEP e resumo montados por script.js em #cart-content; ao finalizar abre uma tela com os dados do cliente (nome, CPF, endereço, telefone) e o pedido segue para o WhatsApp
    - Contatos (#sidebar-contact) e conteúdo de "Informações" (#info-content) são montados por script.js a partir de SITE_INFO
    - Contêineres vazios (#product-grid e #product-detail) preenchidos dinamicamente com os produtos
@@ -61,7 +61,7 @@
       gtag("config", "G-XXXXXXXXXX");
     </script> -->
     <!-- Folha de estilos; o parâmetro "?v=" força o navegador a recarregar o CSS após mudanças -->
-    <link rel="stylesheet" href="css/styles.css?v=38" />
+    <link rel="stylesheet" href="css/styles.css?v=43" />
   </head>
   <body>
     <!-- ================================= INTRO: animação de abertura ================================= -->
@@ -147,9 +147,18 @@
             <div class="product-detail" id="product-detail" hidden></div>
           <!-- Lista de produtos: preenchida por renderProducts(); aria-live avisa leitores de tela quando a busca muda a lista -->
           <div class="product-grid" id="product-grid" aria-live="polite"></div>
+
+          <!-- O ensaio fica depois dos produtos; a galeria permite rolagem horizontal -->
+          <section class="photoshoot-section" id="photoshoot-section" aria-labelledby="photoshoot-title">
+            <div class="photoshoot-heading">
+              <h1 id="photoshoot-title">Ensaio de Fotos</h1>
+            </div>
+            <!-- A galeria é desenhada por renderPhotoshoot() (js/app.js) a partir da lista `photoshoot` em js/data.js. -->
+            <div class="photoshoot-gallery" id="photoshoot-gallery" aria-label="Galeria do ensaio"></div>
+          </section>
         </section>
 
-        <!-- VIEW 3 — Carrinho: reaproveita o visual de "Informações"; o conteúdo é desenhado por renderCart() em script.js -->
+        <!-- VIEW 2 — Carrinho: reaproveita o visual de "Informações"; o conteúdo é desenhado por renderCart() em script.js -->
         <section class="info-view cart-view" id="cart-view" aria-labelledby="cart-title" hidden>
           <div class="info-heading">
             <h1 id="cart-title">Carrinho</h1>
@@ -157,17 +166,7 @@
           <div class="cart-content" id="cart-content" aria-live="polite"></div>
         </section>
 
-        <!-- VIEW 4 — Ensaio de Fotos: galeria estática de 4 fotos, também oculta até ser selecionada -->
-        <section class="photoshoot-view" id="photoshoot-view" aria-labelledby="photoshoot-title" hidden>
-          <div class="photoshoot-heading">
-            <h1 id="photoshoot-title">Ensaio de Fotos</h1>
-          </div>
-          <!-- A galeria é desenhada por renderPhotoshoot() (js/app.js) a partir da lista `photoshoot` em js/data.js:
-               para trocar, acrescentar ou tirar uma foto, edite essa lista. -->
-          <div class="photoshoot-gallery" id="photoshoot-gallery" aria-label="Galeria do ensaio"></div>
-        </section>
-
-        <!-- VIEW 5 — Informações: como comprar, pagamento, envio e trocas (conteúdo vem de SITE_INFO em script.js) -->
+        <!-- VIEW 3 — Informações: como comprar, pagamento, envio e trocas (conteúdo vem de SITE_INFO em script.js) -->
         <section class="info-view" id="info-view" aria-labelledby="info-title" hidden>
           <div class="info-heading">
             <h1 id="info-title">Informações</h1>

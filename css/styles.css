@@ -534,14 +534,15 @@ button {
   padding-bottom: 14px;
 }
 
-/* ===================================== SEÇÃO 7: View "Ensaio de Fotos" ===================================== */
+/* ===================================== SEÇÃO 7: Ensaio de Fotos no catálogo ===================================== */
 
-/* Esta view rola na vertical (overflow-y: auto) quando as fotos passam da altura da tela */
-.photoshoot-view {
-  height: calc(100vh - var(--header-height));
-  height: calc(100dvh - var(--header-height));
-  overflow-y: auto;
-  padding: 44px 50px;
+.photoshoot-section {
+  min-height: calc(100vh - var(--header-height));
+  min-height: calc(100dvh - var(--header-height));
+  margin-top: 56px;
+  padding-top: 34px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  scroll-margin-top: 16px;
 }
 
 /* Cabeçalho com o título e a linha divisória abaixo */
@@ -559,21 +560,28 @@ button {
   font-weight: 400;
 }
 
-/* Galeria em 2 colunas de largura mínima 220px, com 16px de espaçamento */
+/* Faixa horizontal com encaixe por foto; no celular o visitante arrasta para ver as próximas */
 .photoshoot-gallery {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(220px, 1fr));
+  display: flex;
+  min-width: 0;
   gap: 16px;
-  padding-top: 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 16px 8px 20px;
+  scroll-padding-inline: 8px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
 }
 
 /* Cada foto do ensaio: proporção 4:3 e imagem preenchendo o quadro (object-fit: cover) */
 .photoshoot-item {
   position: relative;
+  flex: 0 0 min(420px, 42vw);
   aspect-ratio: 4 / 3;
   margin: 0;
   overflow: hidden;
   background: #ecece7;
+  scroll-snap-align: start;
 }
 
 .photoshoot-item img {
@@ -599,7 +607,7 @@ button {
   font-weight: 800;
 }
 
-/* A foto é um botão (abre o lightbox): sem aparência de botão, ocupando o quadro inteiro */
+/* A foto ocupa o quadro inteiro e mantém a interação de botão */
 .photoshoot-open {
   width: 100%;
   height: 100%;
@@ -607,7 +615,7 @@ button {
   padding: 0;
   border: 0;
   background: none;
-  cursor: zoom-in;
+  cursor: pointer;
 }
 
 .photoshoot-open:focus-visible {
@@ -892,11 +900,13 @@ button {
 .listing-image {
   position: relative; /* referência para o selo VENDIDO */
   width: 100%;
-  align-self: stretch;
+  height: auto;
+  aspect-ratio: 1;
+  align-self: start;
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #080808;
+  background: #fff;
 }
 
 .listing-image img {
@@ -1594,13 +1604,11 @@ body {
 
   /* As telas principais passam a ter 100% da altura da área principal */
   .catalog,
-  .photoshoot-view,
   .info-view {
     height: 100%;
   }
 
-  /* Ensaio de Fotos e Informações */
-  .photoshoot-view,
+  /* Informações */
   .info-view {
     padding: 28px 28px 40px;
     overflow-x: hidden; /* as fotos levemente giradas poderiam gerar rolagem horizontal */
@@ -1617,6 +1625,11 @@ body {
   /* Catálogo */
   .catalog {
     padding: 28px 28px 48px;
+  }
+
+  .photoshoot-section {
+    min-height: calc(100vh - 56px);
+    min-height: calc(100dvh - 56px);
   }
 
   .catalog-heading {
@@ -1697,36 +1710,86 @@ body {
     padding: 26px 26px 44px;
   }
 
-  .photoshoot-view,
   .info-view {
     padding: 26px 26px 36px;
+  }
+
+  .photoshoot-section {
+    margin-top: 42px;
+    padding-top: 24px;
+  }
+
+  .photoshoot-heading h1 {
+    font-size: clamp(34px, 10vw, 50px);
+    letter-spacing: -2px;
   }
 
   .info-heading {
     min-height: 72px;
   }
 
-  /* Ensaio em uma coluna */
   .photoshoot-gallery {
-    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 6px;
+  }
+
+  .photoshoot-item {
+    flex-basis: 82%;
   }
 
   .product-listing {
-    grid-template-columns: 35% minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    border: 0;
+    background: transparent;
+  }
+
+  .listing-image img {
+    object-fit: contain;
+  }
+
+  .listing-image img[data-slug="bone-aluz"] {
+    filter: brightness(1.12);
   }
 
   .listing-info {
-    padding: 12px;
+    justify-content: flex-start;
+    padding: 14px 0 20px;
+    background: transparent;
+  }
+
+  .listing-info .detail-category,
+  .listing-info .product-description,
+  .listing-info .product-availability {
+    display: none;
+  }
+
+  .listing-info h2 {
+    order: 1;
+    max-width: none;
+    margin-bottom: 8px;
+    font-size: clamp(22px, 6vw, 30px);
+  }
+
+  .listing-info .detail-meta {
+    order: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    margin-bottom: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
   }
 
   .listing-actions {
-    gap: 6px;
+    order: 3;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
-  .listing-actions .product-open-button,
-  .listing-actions .whatsapp-button {
-    padding: 0 12px;
-    font-size: 11px;
+  .listing-actions .product-open-button {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
   }
 
 }
@@ -2681,5 +2744,14 @@ body {
   .ck-grid:has(.ck-wide) .ck-wide,
   .ck-grid:has(.ck-wide) .ck-wide + .ck-field {
     grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .listing-actions .cart-button,
+  .listing-actions .buy-now-button {
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 10px;
   }
 }

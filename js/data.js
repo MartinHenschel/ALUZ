@@ -248,10 +248,10 @@ products.forEach((product) => {
  * @property {string[]} [products]   Slugs de peças que aparecem no look, além das encontradas pela `gallery`
  */
 const photoshoot = [
-  { file: "ensaio ft 1.png",   alt: "Ensaio de fotos ALUZ 1" },
-  { file: "ensaio ft 2.png",   alt: "Ensaio de fotos ALUZ 2" },
-  { file: "ensaio ft 3.png",   alt: "Ensaio de fotos ALUZ 3" },
-  { file: "ensaio foto 4.png", alt: "Ensaio de fotos ALUZ 4" }
+  { file: "polo_ ensaio.png",  alt: "Ensaio de fotos ALUZ 1", products: ["camiseta-ying-yang-aluz", "polo-aluz"] },
+  { file: "polo_ensaio2.png",  alt: "Ensaio de fotos ALUZ 2", products: ["camiseta-ying-yang-aluz", "polo-aluz"] },
+  { file: "polo_ensaio3.png",  alt: "Ensaio de fotos ALUZ 3", products: ["camiseta-ying-yang-aluz", "polo-aluz"] },
+  { file: "polo_ensaio4.png",  alt: "Ensaio de fotos ALUZ 4", products: ["camiseta-ying-yang-aluz", "polo-aluz"] }
 ];
 
 photoshoot.forEach((photo) => {

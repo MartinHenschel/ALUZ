@@ -13,7 +13,7 @@
  * Main functionality:
  *  - Referenciar os elementos do DOM usados pelo site (busca, grid, detalhe, views, botões)
  *  - Navegar por URL (#produtos, #produto/<slug>, #carrinho...): botão voltar, links compartilháveis e título da aba por seção
- *  - Alternar entre as views: "Produtos", "Carrinho", "Ensaio de Fotos" e "Informações"
+ *  - Alternar entre as views: "Produtos", "Carrinho" e "Informações"; "Ensaio de Fotos" rola até o fim do catálogo
  *  - Renderizar a lista de produtos com filtro por texto digitado na busca
  *  - Abrir o detalhe do produto (galeria com miniaturas) e a tela de medidas, movendo o foco para o título
  *  - Carrinho: botões "Colocar no carrinho" e "Comprar já", tamanho, quantidade, frete por CEP, total e finalização do pedido no WhatsApp (salvo no localStorage)
@@ -33,7 +33,7 @@ const productGrid        = document.querySelector("#product-grid");         // C
 const productCount       = document.querySelector("#product-count");        // Contador "N PEÇAS" no cabeçalho do catálogo
 const productDetail      = document.querySelector("#product-detail");       // Container da página de detalhe / medidas de um produto
 const catalogView        = document.querySelector("#catalog-view");         // View "Produtos" (catálogo)
-const photoshootView     = document.querySelector("#photoshoot-view");      // View "Ensaio de Fotos"
+const photoshootSection  = document.querySelector("#photoshoot-section");   // Seção do ensaio no fim do catálogo
 const infoView           = document.querySelector("#info-view");            // View "Informações"
 const infoContent        = document.querySelector("#info-content");         // Container dos blocos da view "Informações" (preenchido por renderStoreInfo)
 const sidebarContact     = document.querySelector("#sidebar-contact");      // Links de contato no fim da barra lateral (preenchido por renderStoreInfo)
@@ -125,9 +125,8 @@ const getMaxQty = (product, size = "") => Math.min(MAX_QTY, getStock(product, si
 /**
  * Exibe uma das views do site e destaca o botão correspondente na barra lateral.
  *
- * Usa o atributo `hidden` para mostrar apenas a view pedida. Ao entrar em "pronto-entrega"
- * (a view de Produtos), fecha qualquer detalhe aberto e redesenha a lista, de modo que
- * o usuário sempre veja o catálogo "limpo" ao voltar para a seção.
+ * O ensaio de fotos é uma seção do catálogo: sua opção no menu rola até a galeria, sem abrir outra tela.
+ * Ao entrar no catálogo, fecha qualquer detalhe aberto e redesenha a lista.
  *
  * Args:
  * @param {"pronto-entrega"|"carrinho"|"ensaio-fotos"|"informacoes"} viewName - Identificador da view (valor do `data-view` dos botões)
@@ -140,9 +139,9 @@ const getMaxQty = (product, size = "") => Math.min(MAX_QTY, getStock(product, si
  *  - Pode chamar closeProductDetail() e renderProducts() (que alteram o DOM)
  */
 function showView(viewName) {
-  // Cada view fica oculta, exceto a que corresponde ao nome recebido
-  catalogView.hidden = viewName !== "pronto-entrega";
-  photoshootView.hidden = viewName !== "ensaio-fotos";
+  // Produtos e ensaio compartilham o catálogo; a opção do ensaio apenas leva a rolagem até sua seção
+  const catalogMode = viewName === "pronto-entrega" || viewName === "ensaio-fotos";
+  catalogView.hidden = !catalogMode;
   infoView.hidden = viewName !== "informacoes";
   cartView.hidden = viewName !== "carrinho";
 
@@ -151,10 +150,15 @@ function showView(viewName) {
     button.classList.toggle("active", button.dataset.view === viewName);
   });
 
-  // Ao abrir o catálogo: garante que nenhum detalhe esteja aberto e redesenha a lista
-  if (viewName === "pronto-entrega") {
-    closeProductDetail();
+  // Ao abrir o catálogo ou o ensaio: garante que nenhum detalhe esteja aberto e redesenha a lista
+  if (catalogMode) {
+    closeProductDetail(false);
     renderProducts();
+    if (viewName === "pronto-entrega") {
+      catalogView.scrollTop = 0;
+    } else {
+      photoshootSection.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
   }
 
   // Ao abrir o carrinho: redesenha os itens (o conteúdo pode ter mudado desde a última visita)
@@ -178,14 +182,15 @@ function showView(viewName) {
  *  - Remove o elemento `.measure-heading` do DOM, se existir
  *  - Reexibe `.catalog-heading`
  */
-function closeProductDetail() {
+function closeProductDetail(updateRoute = true) {
   productDetail.hidden = true;
   productDetail.classList.remove("visible");
   productGrid.hidden = false;
+  photoshootSection.hidden = false;
   catalogView.classList.remove("measure-view");
   catalogView.querySelector(".measure-heading")?.remove(); // "?." evita erro quando o título de medidas não existe
   catalogView.querySelector(".catalog-heading").hidden = false;
-  setRoute("produtos"); // voltou para a lista: o endereço deixa de apontar para a peça
+  if (updateRoute) setRoute("produtos"); // voltou para a lista: o endereço deixa de apontar para a peça
 }
 
 // ================================= STEP 4.1: Navegação por URL (hash) =================================
@@ -501,6 +506,7 @@ function openProductDetail(product) {
   productDetail.hidden = false;
   productDetail.classList.add("visible");
   productGrid.hidden = true;
+  photoshootSection.hidden = true;
 
   // Os botões acima foram criados agora (via innerHTML), então os listeners são ligados aqui
   productDetail.querySelector(".detail-back").addEventListener("click", () => {
@@ -592,6 +598,7 @@ function openMeasures(product) {
   productDetail.hidden = false;
   productDetail.classList.add("visible");
   productGrid.hidden = true;
+  photoshootSection.hidden = true;
 
   // Acessibilidade: foco no título da tela de medidas
   measureHeading.querySelector("h1").focus();
@@ -1569,20 +1576,23 @@ function getLookProducts(photo) {
 }
 
 /**
- * Desenha a galeria do ensaio a partir de `photoshoot` (data.js). Cada foto é um botão que abre o lightbox;
- * as que têm peças ligadas ganham o selo "Compre o look".
+ * Desenha a galeria do ensaio a partir de `photoshoot` (data.js). Uma peça vinculada abre direto;
+ * várias peças abrem o seletor "Compre o look". Fotos sem vínculo abrem no lightbox.
  *
  * @returns {void}
  */
 function renderPhotoshoot() {
-  photoshootGallery.innerHTML = photoshoot.map((photo, index) => `
-    <figure class="photoshoot-item" data-photo-index="${index}">
-      <button class="photoshoot-open" type="button" aria-label="Ampliar a foto ${index + 1}${getLookProducts(photo).length ? " e ver as peças do look" : ""}">
-        <img src="${esc(photo.file)}" alt="${esc(photo.alt)}" loading="lazy">
-      </button>
-      ${getLookProducts(photo).length ? '<span class="look-tag">Compre o look</span>' : ""}
-      <figcaption>${String(index + 1).padStart(2, "0")}</figcaption>
-    </figure>`).join("");
+  photoshootGallery.innerHTML = photoshoot.map((photo, index) => {
+    const look = getLookProducts(photo);
+    return `
+      <figure class="photoshoot-item" data-photo-index="${index}">
+        <button class="photoshoot-open" type="button" aria-label="Abrir a foto ${index + 1}${look.length ? " e escolher as peças do look" : ""}">
+          <img src="${esc(photo.file)}" alt="${esc(photo.alt)}" loading="lazy">
+        </button>
+        ${look.length ? '<span class="look-tag">Compre o look</span>' : ""}
+        <figcaption>${String(index + 1).padStart(2, "0")}</figcaption>
+      </figure>`;
+  }).join("");
 }
 
 /** Refaz a numeração (01, 02...) das fotos que continuam visíveis, depois que uma foto sem arquivo é escondida. */
@@ -1651,7 +1661,16 @@ function openLightbox(photoIndex) {
 
 photoshootGallery.addEventListener("click", (event) => {
   const figure = event.target.closest(".photoshoot-item");
-  if (figure) openLightbox(Number(figure.dataset.photoIndex));
+  if (!figure) return;
+
+  const photoIndex = Number(figure.dataset.photoIndex);
+  const look = getLookProducts(photoshoot[photoIndex]);
+  if (look.length === 1) {
+    trackEvent("compre_o_look", { produto: look[0].name });
+    openProductDetail(look[0]);
+    return;
+  }
+  openLightbox(photoIndex);
 });
 
 lightbox.addEventListener("click", (event) => {
