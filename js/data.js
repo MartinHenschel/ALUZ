@@ -22,9 +22,9 @@ const SITE_INFO = {
   payment   : [],   // formas de pagamento (ex.: ["Pix", "Cartão de crédito em até 3x"]) -> bloco "Pagamento"
   shipping  : "",   // texto extra sobre o envio (ex.: "Enviamos para todo o Brasil pelos Correios.") -> aparece no bloco "Envio e prazo", acima da tabela de frete por região (que vem de SHIPPING)
   productionTime : "7 dias", // prazo de produção dos produtos feitos sob encomenda
-  returns   : `Desistência: você pode desistir da compra em até 7 dias corridos após receber a peça, sem precisar explicar o motivo. Avise pelo WhatsApp (47) 98928-8039. Devolvemos o valor pago, incluindo o frete.
+  returns   : `Desistência: você pode desistir da compra em até 7 dias corridos após receber a peça Avise pelo WhatsApp (47) 98928-8039.
 
-Defeito: se a peça chegar com defeito, avise com fotos pelo mesmo canal. Resolvemos em até 30 dias, conforme o Código de Defesa do Consumidor.`, // política de trocas e devoluções -> bloco "Trocas e devoluções"
+Defeito: se a peça chegar com defeito, avise com fotos pelo mesmo canal. Resolvemos em até 15 dias, conforme o Código de Defesa do Consumidor.`, // política de trocas e devoluções -> bloco "Trocas e devoluções"
   privacy   : "",     // política de privacidade (aceita "\n" para quebrar linha) -> bloco "Política de privacidade"
   email     : "",   // e-mail da loja (ex.: "contato@aluz.com.br") -> aparece um botão "E-mail" nos contatos
   dropsList : false,// true = mostra em "Informações" o botão "Quero ser avisado" (abre o WhatsApp pedindo entrada na lista de avisos de drops).

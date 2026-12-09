@@ -1810,7 +1810,7 @@ body {
   letter-spacing: 0.2px;
 }
 
-/* ===== Intro: escuro -> clarão de farol -> logo -> site ===== */
+/* ===== Intro: escuro -> clarão -> site ===== */
 
 /* Camada que cobre a tela inteira (position: fixed, z-index altíssimo). Fundo preto; clicar nela pula a intro */
 #intro {
@@ -1834,7 +1834,7 @@ body {
 
 /* brilho que vem de longe e cresce, tipo farol se aproximando */
 
-/* Sequência da intro: 1) .intro-glow cresce (0.4s) -> 2) .intro-flash estoura (1.2s) -> 3) .intro-logo surge (2.2s) -> 4) .intro-skip aparece (2.4s) */
+/* Sequência da intro: .intro-glow cresce -> .intro-flash estoura -> .intro-skip aparece */
 .intro-glow {
   position: absolute;
   left: 50%;
@@ -1855,17 +1855,6 @@ body {
   background: #fffdf5;
   opacity: 0;
   animation: introFlash 1.6s ease-out 1.2s forwards;
-}
-
-/* Logo: começa desfocada e transparente (blur 22px) e vai ficando nítida durante a animação introLogo */
-.intro-logo {
-  position: relative;
-  width: min(380px, 62vw);
-  height: auto;
-  opacity: 0;
-  transform: scale(0.94);
-  filter: blur(22px);
-  animation: introLogo 1.8s ease-in-out 2.2s forwards;
 }
 
 /* Texto "clique para pular" na base da tela; surge com atraso (animation-delay de 2.4s) */
@@ -1900,32 +1889,15 @@ body {
   100% { opacity: 0; }
 }
 
-/* Keyframes da logo: de borrada com brilho forte (drop-shadow) até nítida e sem brilho */
-@keyframes introLogo {
-  0%   { opacity: 0; transform: scale(0.94); filter: blur(22px) drop-shadow(0 0 38px rgba(255, 255, 255, 0.95)); }
-  30%  { opacity: 1; filter: blur(16px) drop-shadow(0 0 30px rgba(255, 255, 255, 0.85)); }
-  75%  { filter: blur(7px) drop-shadow(0 0 14px rgba(255, 255, 255, 0.45)); }
-  100% { opacity: 1; transform: scale(1); filter: blur(0) drop-shadow(0 0 0 transparent); }
-}
-
 /* Keyframes do aviso de pular: apenas aparece (to = estado final) */
 @keyframes introSkip {
   to { opacity: 1; }
 }
 
-/* Acessibilidade: para quem prefere menos movimento, remove as animações e mostra a logo estática */
+/* Para quem prefere menos movimento, pula a intro inteira. */
 @media (prefers-reduced-motion: reduce) {
-  .intro-glow,
-  .intro-flash {
-    animation: none;
+  #intro {
     display: none;
-  }
-
-  .intro-logo {
-    animation: none;
-    opacity: 1;
-    transform: none;
-    filter: none;
   }
 }
 
@@ -2753,5 +2725,217 @@ body {
     min-width: 0;
     padding: 0 8px;
     font-size: 10px;
+  }
+}
+
+/* ===================================== HOME ===================================== */
+.home-view {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1.55fr) minmax(220px, 0.85fr);
+  gap: clamp(12px, 1.6vw, 24px);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: clamp(20px, 2.8vw, 42px);
+}
+
+.home-photos {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #111;
+}
+
+.home-photos-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(244, 241, 232, 0.65) rgba(255, 255, 255, 0.12);
+  touch-action: pan-x;
+  cursor: grab;
+}
+
+.home-photos-track:active {
+  cursor: grabbing;
+}
+
+.home-photos-track.is-dragging {
+  scroll-snap-type: none;
+  cursor: grabbing;
+}
+
+.home-photo-item {
+  flex: 0 0 100%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  scroll-snap-align: start;
+}
+
+.home-photo-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+}
+
+.home-photo-open img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.home-photo-item[hidden] {
+  display: none;
+}
+
+.home-photos-hint {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 8px 10px;
+  background: #080808;
+  color: #f4f1e8;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+.home-products {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 1.2vw, 18px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.home-product-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #fff;
+  color: #111;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-product-image {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+}
+
+.home-product-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 0.35s ease;
+}
+
+.home-product-card[data-color="Branco"] .home-product-image img {
+  object-fit: cover;
+}
+
+.home-product-card:hover .home-product-image img {
+  transform: scale(1.035);
+}
+
+.home-product-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 8px 10px 12px;
+  background: #fff;
+  color: #111;
+}
+
+.home-product-label {
+  display: none;
+}
+
+.home-product-name {
+  font-size: clamp(11px, 1vw, 14px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+}
+
+.home-product-price {
+  margin-top: 4px;
+  color: #444;
+  font-size: clamp(11px, 0.95vw, 14px);
+}
+
+.home-product-cta {
+  display: none;
+}
+
+.home-product-card:focus-visible,
+.home-photo-open:focus-visible {
+  outline: 2px solid #f4f1e8;
+  outline-offset: -4px;
+}
+
+@media (max-width: 700px) {
+  .home-view {
+    height: calc(100dvh - 56px);
+    min-height: calc(100dvh - 56px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(220px, 1fr);
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .home-products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .home-product-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .home-product-copy {
+    padding: clamp(8px, 2.5vw, 12px);
+  }
+
+  .home-product-name {
+    font-size: clamp(10px, 2.8vw, 12px);
+  }
+
+  .home-product-price {
+    margin-top: 4px;
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-product-image img {
+    transition: none;
   }
 }

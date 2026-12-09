@@ -40,7 +40,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ALUZ" />
     <meta property="og:locale" content="pt_BR" />
-    <meta property="og:title" content="ALUZ — Streetwear da Rua" />
+    <meta property="og:title" content="ALUZ — 100% brasil" />
     <meta property="og:description" content="ALUZ — streetwear underground inspirado na energia das ruas." />
     <!-- QUANDO O SITE TIVER ENDEREÇO (domínio): descomente as linhas abaixo e troque pelas URLs completas.
          O og:image precisa ser um endereço absoluto (https://...) de uma imagem de uns 1200x630 px; sem ele, a prévia mostra só título e texto. -->
@@ -61,15 +61,14 @@
       gtag("config", "G-XXXXXXXXXX");
     </script> -->
     <!-- Folha de estilos; o parâmetro "?v=" força o navegador a recarregar o CSS após mudanças -->
-    <link rel="stylesheet" href="css/styles.css?v=43" />
+    <link rel="stylesheet" href="css/styles.css?v=49" />
   </head>
   <body>
     <!-- ================================= INTRO: animação de abertura ================================= -->
-    <!-- Camadas animadas pelo CSS: brilho (glow) -> clarão (flash) -> logo. Escondida de leitores de tela (aria-hidden) -->
+    <!-- Camadas animadas pelo CSS: brilho (glow) -> clarão (flash). Escondida de leitores de tela (aria-hidden) -->
     <div id="intro" aria-hidden="true">
       <div class="intro-glow"></div>
       <div class="intro-flash"></div>
-      <img class="intro-logo" src="fotos/logo_intro.png" alt="" />
       <span class="intro-skip">clique para pular</span>
     </div>
     <!-- Script inline executado imediatamente: precisa rodar antes da primeira pintura para a intro não "piscar" em quem já a viu -->
@@ -84,7 +83,7 @@
     <div class="app-shell">
       <!-- ---------------------------- Barra lateral (navegação) ---------------------------- -->
       <aside class="sidebar" aria-label="Navegação lateral">
-        <!-- Logo da marca: ao clicar, script.js volta para "Produtos" -->
+        <!-- Logo da marca: ao clicar, script.js volta para a página inicial -->
         <div class="brand-row">
           <button class="brand" type="button" aria-label="Ir para o início">
             <img class="brand-logo" src="fotos/logo_intro.png" alt="ALUZ" />
@@ -113,7 +112,8 @@
 
         <!-- Botões de seção: o atributo data-view é lido por script.js (showView) para decidir qual view mostrar -->
         <nav class="sidebar-sections" aria-label="Seções da ALUZ">
-          <button class="side-section-button active" type="button" data-view="pronto-entrega">Produtos</button>
+          <button class="side-section-button active" type="button" data-view="inicio">Início</button>
+          <button class="side-section-button" type="button" data-view="pronto-entrega">Produtos</button>
 
           <!-- Carrinho: o contador (#cart-badge) é atualizado por script.js e some quando o carrinho está vazio -->
           <button class="side-section-button" type="button" data-view="carrinho">Carrinho<span class="cart-badge" id="cart-badge" hidden>0</span></button>
@@ -132,6 +132,15 @@
 
       <!-- ---------------------------- Área principal (views) ---------------------------- -->
       <main class="main-area">
+        <!-- HOME — galeria do ensaio e atalhos para as duas cores da polo -->
+        <section class="home-view" id="home-view" aria-label="Página inicial">
+          <div class="home-photos" aria-label="Ensaio da polo">
+            <div class="home-photos-track" id="home-photos-track"></div>
+            <span class="home-photos-hint" aria-hidden="true">ARRASTE PARA VER MAIS →</span>
+          </div>
+          <div class="home-products" id="home-products" aria-label="Polos disponíveis"></div>
+        </section>
+
         <!-- VIEW 1 — Produtos (catálogo): começa oculta (hidden) e é mostrada por script.js -->
         <section class="catalog" id="catalog-view" aria-labelledby="catalog-title" hidden>
           <!-- Cabeçalho do catálogo + contador de peças (#product-count é atualizado por renderProducts) -->
@@ -179,6 +188,6 @@
     <!-- Scripts carregados no fim do body para que todos os elementos acima já existam; a ordem importa (data.js primeiro).
          Os parâmetros "?v=" forçam o navegador a recarregar os arquivos após mudanças -->
     <script src="js/data.js?v=33"></script>
-    <script src="js/app.js?v=34"></script>
+    <script src="js/app.js?v=38"></script>
   </body>
 </html>
