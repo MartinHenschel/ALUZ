@@ -44,9 +44,11 @@ const sideSectionButtons = document.querySelectorAll(".side-section-button"); //
 const brandButton        = document.querySelector(".brand");                // Logo da marca (clicar leva de volta à Home)
 const sidebar            = document.querySelector(".sidebar");              // Barra lateral (no celular vira a barra do topo; recebe a classe "menu-open")
 const menuToggle         = document.querySelector(".menu-toggle");          // Botão hambúrguer (visível só em telas até 900px)
+const cartToggle         = document.querySelector(".cart-toggle");          // Atalho do carrinho na barra superior mobile
 const cartView           = document.querySelector("#cart-view");            // View "Carrinho"
 const cartContent        = document.querySelector("#cart-content");         // Container dos itens e do resumo do pedido (preenchido por renderCart)
 const cartBadge          = document.querySelector("#cart-badge");           // Contador de unidades ao lado de "Carrinho" no menu
+const cartToggleBadge    = document.querySelector("#cart-toggle-badge");    // Contador de unidades no atalho mobile do carrinho
 
 // ================================= STEP 1.1: Utilitários =================================
 
@@ -153,7 +155,10 @@ function showView(viewName, updateRoute = true) {
 
   // Marca como ativo apenas o botão da barra lateral cuja view está aberta
   sideSectionButtons.forEach((button) => {
-    button.classList.toggle("active", button.dataset.view === viewName);
+    const isCurrent = button.dataset.view === viewName;
+    button.classList.toggle("active", isCurrent);
+    if (isCurrent) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   });
 
   // Ao abrir o catálogo: fecha qualquer detalhe e redesenha a lista
@@ -169,6 +174,23 @@ function showView(viewName, updateRoute = true) {
   // Mantém o endereço (#produtos, #carrinho etc.) e o título da aba em sincronia com a view aberta
   if (updateRoute && VIEW_ROUTES[viewName]) setRoute(VIEW_ROUTES[viewName]);
 }
+
+/** Leva o foco ao título da tela visível (teclado e leitores de tela). */
+function focusViewTitle() {
+  const title = document.querySelector("main > section:not([hidden]) h1");
+  if (!title) return;
+  title.setAttribute("tabindex", "-1");
+  title.focus({ preventScroll: true });
+}
+
+/** Troca de tela por ação do visitante. A busca usa showView() direto, para não perder o foco do campo. */
+function goToView(viewName) {
+  showView(viewName);
+  focusViewTitle();
+}
+
+/** true quando o clique pede nova aba ou janela: nesse caso o navegador cuida do link. */
+const isModifiedClick = (event) => event.ctrlKey || event.metaKey || event.shiftKey;
 
 /**
  * Fecha a página de detalhe (ou de medidas) e volta para a lista de produtos.
@@ -328,13 +350,6 @@ function getProductLink(product) {
  */
 const getPriceLabel = (product) => (product.soldOut ? "VENDIDO" : product.price || "");
 
-const getProductionNoticeHTML = () => {
-  const productionTime = SITE_INFO.productionTime.trim();
-  return productionTime
-    ? `<p class="product-availability">Sob encomenda (sem estoque pronto). Prazo de produção: ${esc(productionTime)}.</p>`
-    : "";
-};
-
 /**
  * Botões de compra de um produto: "COLOCAR NO CARRINHO" e "COMPRAR JÁ".
  * Os cliques são tratados por um único listener no document (STEP 8.2), via `data-cart-action`;
@@ -411,7 +426,7 @@ function getColorPickerHTML(product, selectedColor = "") {
 function getGalleryThumbnailButtonsHTML(product, gallery) {
   return gallery.map((photo, index) => `
     <button class="detail-thumbnail${index === 0 ? " active" : ""}" type="button" data-photo-index="${index}" aria-label="Ver foto ${index + 1} de ${esc(product.name)}" aria-pressed="${index === 0}">
-     <img src="${esc(photo)}" alt="">
+     <img src="${esc(photo)}" alt="" loading="lazy" decoding="async">
     </button>
   `).join("");
 }
@@ -479,7 +494,7 @@ function openProductDetail(product, selectedColor = "") {
     <div class="detail-gallery">
       <div class="detail-image${product.soldOut ? " is-sold-out" : ""}">${image}${getSoldBadgeHTML(product)}</div>
       ${gallery.length > 1 ? `
-        <div class="detail-thumbnails" aria-label="Fotos de ${esc(product.name)}">
+        <div class="detail-thumbnails" role="group" aria-label="Fotos de ${esc(product.name)}">
           ${getGalleryThumbnailButtonsHTML(product, gallery)}
         </div>
       ` : ""}
@@ -488,9 +503,8 @@ function openProductDetail(product, selectedColor = "") {
       <button class="detail-back" type="button">‹ Todas as peças</button>
       <div class="detail-copy">
         <p class="detail-category">${esc(product.category)} / ${esc(product.color)}</p>
-        <h2 tabindex="-1">${esc(product.name)}</h2>
+        <h1 tabindex="-1">${esc(product.name)}</h1>
         <p class="product-description">${esc(product.detailDescription || product.description)}</p>
-        ${getProductionNoticeHTML()}
       </div>
       ${hasMeasures(product) ? '<button class="measure-button detail-measure-button" type="button">MEDIDAS/RECOMENDAÇÃO</button>' : ""}
       ${getColorPickerHTML(product, selectedColor)}
@@ -514,7 +528,9 @@ function openProductDetail(product, selectedColor = "") {
     // Devolve o foco ao botão "VER PRODUTO" da peça que estava aberta (teclado e leitores de tela)
     productGrid.querySelector(`[data-slug="${product.slug}"] .product-open-button`)?.focus();
   });
-  productDetail.querySelector(".detail-measure-button")?.addEventListener("click", () => openMeasures(product));
+  productDetail.querySelector(".detail-measure-button")?.addEventListener("click", () => {
+    openMeasures(product, productDetail.querySelector(".color-chip.active")?.dataset.color || "");
+  });
   productDetail.querySelector(".detail-gallery").addEventListener("click", (event) => {
     const thumbnail = event.target.closest(".detail-thumbnail");
     if (!thumbnail) return;
@@ -548,7 +564,7 @@ function openProductDetail(product, selectedColor = "") {
       } else {
         productDetail.querySelector(".detail-image").insertAdjacentHTML(
           "afterend",
-          `<div class="detail-thumbnails" aria-label="Fotos de ${esc(product.name)}">${buttons}</div>`
+          `<div class="detail-thumbnails" role="group" aria-label="Fotos de ${esc(product.name)}">${buttons}</div>`
         );
       }
     } else {
@@ -557,7 +573,8 @@ function openProductDetail(product, selectedColor = "") {
   });
 
   // Acessibilidade: leva o foco ao título da peça, para o leitor de tela anunciar a tela nova
-  productDetail.querySelector("h2")?.focus();
+  productDetail.querySelector("h1")?.focus({ preventScroll: true });
+  catalogView.scrollTop = 0;
 
   trackEvent("ver_produto", { produto: product.name });
   setRoute(`produto/${product.slug}`);
@@ -569,7 +586,7 @@ function openProductDetail(product, selectedColor = "") {
  * Abre a tela de medidas de um produto (imagem de referência e tabela de tamanhos).
  *
  * Só funciona para produtos com `measures`. Troca o cabeçalho do catálogo por um título
- * acessível e exibe somente a imagem de referência de medidas.
+ * acessível e exibe o botão de voltar, a tabela de medidas e a imagem de referência.
  *
  * @param {Product} product - Produto cujas medidas serão exibidas
  * @returns {void}
@@ -578,7 +595,7 @@ function openProductDetail(product, selectedColor = "") {
  *  - Adiciona a classe `measure-view` ao catálogo e insere um `.measure-heading` no DOM
  *  - Reescreve o `innerHTML` de `productDetail`
  */
-function openMeasures(product) {
+function openMeasures(product, selectedColor = "") {
   if (!hasMeasures(product)) return; // Produto sem medidas cadastradas: nada a mostrar
 
   // Ativa o modo de medidas e substitui qualquer título de medidas anterior por um novo
@@ -590,9 +607,20 @@ function openMeasures(product) {
   measureHeading.innerHTML = `<h1 tabindex="-1">Medidas: ${esc(product.name)}</h1>`;
   catalogView.insertBefore(measureHeading, productDetail); // O título entra logo acima do painel de detalhe
 
+  const rows = Object.entries(product.measures);
+  const columns = Object.keys(rows[0][1]);
   productDetail.innerHTML = `
-    <img class="measure-poster" src="tela medidas.png" alt="Recomendações de conservação e tabela de medidas para ${esc(product.name)}">
+    <div>
+      <button class="measure-button measure-back" type="button">‹ Voltar ao produto</button>
+      <table class="measure-table">
+        <caption>Medidas de ${esc(product.name)} (cm)</caption>
+        <thead><tr><th scope="col">Tamanho</th>${columns.map((column) => `<th scope="col">${esc(column)}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map(([size, values]) => `<tr><th scope="row">${esc(size)}</th>${columns.map((column) => `<td>${esc(values[column])}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table>
+      <img class="measure-poster" src="tela medidas.png" alt="Recomendações de conservação e tabela de medidas">
+    </div>
   `;
+  productDetail.querySelector(".measure-back").addEventListener("click", () => openProductDetail(product, selectedColor));
 
   // Exibe o painel e esconde a lista de produtos
   productDetail.hidden = false;
@@ -654,7 +682,7 @@ function renderProducts() {
   productGrid.innerHTML = visibleProducts.map((product) => {
     // Foto da listagem; sem foto, usa o desenho placeholder da categoria
     const image = product.image
-      ? `<img src="${esc(product.image)}" alt="${esc(product.name)}" data-slug="${esc(product.slug)}">`
+      ? `<img src="${esc(product.image)}" alt="${esc(product.name)}" data-slug="${esc(product.slug)}" loading="lazy" decoding="async">`
       : garmentHTML(product);
 
     return `
@@ -664,7 +692,6 @@ function renderProducts() {
           <p class="detail-category">${esc(product.category)} / ${esc(product.color)}</p>
           <h2>${esc(product.name)}</h2>
           <p class="product-description">${esc(product.description)}</p>
-          ${getProductionNoticeHTML()}
           <div class="listing-actions">
             <button class="product-open-button" type="button">VER PRODUTO</button>
             ${getBuyButtonHTML(product)}
@@ -919,7 +946,15 @@ function saveCart() {
   const units = cart.reduce((sum, item) => sum + item.qty, 0);
   cartBadge.textContent = units;
   cartBadge.hidden = units === 0;
-  if (!cartView.hidden) renderCart();
+  cartToggleBadge.textContent = units;
+  cartToggleBadge.hidden = units === 0;
+  cartToggle.setAttribute("aria-label", units ? `Abrir carrinho, ${units} ${units === 1 ? "item" : "itens"}` : "Abrir carrinho");
+  if (!cartView.hidden) {
+    renderCart();
+    document.querySelector("#cart-status").textContent = units
+      ? `Carrinho atualizado: ${units} ${units === 1 ? "item" : "itens"}, total ${getCartTotals().totalText}.`
+      : "Carrinho vazio.";
+  }
 }
 
 /**
@@ -1062,7 +1097,8 @@ function refreshCartSummary() {
   const totals = getCartTotals();
   summary.querySelector("[data-sum-subtotal]").textContent = totals.subtotalText;
   summary.querySelector("[data-sum-shipping]").textContent = totals.shippingText;
-  summary.querySelector("[data-sum-total]").textContent = totals.totalText;
+  const total = summary.querySelector("[data-sum-total]");
+  if (total.textContent !== totals.totalText) total.textContent = totals.totalText; // só anuncia quando muda
   summary.querySelector(".cart-shipping-result").innerHTML = shippingResultHTML();
   const button = summary.querySelector(".cart-shipping-button");
   button.disabled = cartShippingLoading;
@@ -1106,7 +1142,7 @@ function renderCart() {
       ? getColorGallery(product, line.color)[0]
       : product.image || (product.gallery && product.gallery[0]);
     const image = photo
-      ? `<img src="${esc(photo)}" alt="${esc(product.name)}" data-slug="${esc(product.slug)}">`
+      ? `<img src="${esc(photo)}" alt="${esc(product.name)}" data-slug="${esc(product.slug)}" loading="lazy" decoding="async">`
       : garmentHTML(product);
     const maxQty = getMaxQty(product, line.size);
     const left = getStock(product, line.size);
@@ -1140,13 +1176,13 @@ function renderCart() {
           <h2>${esc(product.name)}</h2>${sizeSelect}${colorSelect}${stockNote}
           <div class="cart-item-row">
             <div class="cart-qty" role="group" aria-label="Quantidade">
-              <button type="button" data-cart-qty="-1" aria-label="Diminuir quantidade">−</button>
+              <button type="button" data-cart-qty="-1" aria-label="Diminuir quantidade de ${esc(product.name)}">−</button>
               <span>${line.qty}</span>
-              <button type="button" data-cart-qty="1" aria-label="Aumentar quantidade"${line.qty >= maxQty ? " disabled" : ""}>+</button>
+              <button type="button" data-cart-qty="1" aria-label="Aumentar quantidade de ${esc(product.name)}"${line.qty >= maxQty ? " disabled" : ""}>+</button>
             </div>
             <strong class="cart-item-price">${unit === null ? "a combinar" : formatBRL(unit * line.qty)}</strong>
           </div>
-          <button class="cart-remove" type="button" data-cart-remove>Remover</button>
+          <button class="cart-remove" type="button" data-cart-remove aria-label="Remover ${esc(product.name)}">Remover</button>
         </div>
       </article>`;
   }).join("");
@@ -1161,7 +1197,7 @@ function renderCart() {
           <div><dt>Itens</dt><dd>${units}</dd></div>
           <div><dt>Subtotal</dt><dd data-sum-subtotal>${subtotalText}</dd></div>
           <div><dt>Frete</dt><dd data-sum-shipping>${shippingText}</dd></div>
-          <div class="cart-total"><dt>Total</dt><dd data-sum-total>${totalText}</dd></div>
+          <div class="cart-total"><dt>Total</dt><dd data-sum-total aria-live="polite">${totalText}</dd></div>
         </dl>
         <form class="cart-shipping" data-cart-shipping-form novalidate>
           <label for="cart-cep">Calcular frete (CEP)</label>
@@ -1252,11 +1288,8 @@ const checkoutField = (name, label, attrs = "", extraClass = "") =>
 
 /** Cria a tela de dados do cliente (uma vez) e liga seus eventos. */
 function buildCheckoutModal() {
-  checkoutModal = document.createElement("div");
+  checkoutModal = document.createElement("dialog"); // nativo: prende o foco, fecha com Esc e isola o fundo
   checkoutModal.className = "checkout-modal";
-  checkoutModal.hidden = true;
-  checkoutModal.setAttribute("role", "dialog");
-  checkoutModal.setAttribute("aria-modal", "true");
   checkoutModal.setAttribute("aria-labelledby", "checkout-title");
   checkoutModal.innerHTML = `
     <div class="checkout-backdrop" data-checkout-close></div>
@@ -1302,6 +1335,8 @@ function buildCheckoutModal() {
     if (field.name === "cpf") field.value = maskCpf(field.value);
     if (field.name === "phone") field.value = maskPhone(field.value);
     if (field.name in checkoutData) checkoutData[field.name] = field.value;
+    field.removeAttribute("aria-invalid");
+    field.removeAttribute("aria-describedby");
     form.querySelector(".checkout-error").hidden = true;
   });
 
@@ -1314,18 +1349,9 @@ function buildCheckoutModal() {
     if (event.target.closest("[data-checkout-close]")) closeCheckoutModal();
   });
 
-  // Escape fecha; Tab fica preso dentro da tela enquanto ela está aberta
-  document.addEventListener("keydown", (event) => {
-    if (checkoutModal.hidden) return;
-    if (event.key === "Escape") {
-      closeCheckoutModal();
-    } else if (event.key === "Tab") {
-      const focusable = [...checkoutModal.querySelectorAll("button, input")].filter((el) => !el.disabled && el.tabIndex >= 0);
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    }
+  checkoutModal.addEventListener("close", () => {
+    document.body.style.overflow = "";
+    if (checkoutOpener && document.contains(checkoutOpener)) checkoutOpener.focus();
   });
 }
 
@@ -1353,16 +1379,13 @@ function openCheckoutModal() {
   form.querySelector(".checkout-error").hidden = true;
 
   checkoutOpener = document.activeElement;
-  checkoutModal.hidden = false;
+  checkoutModal.showModal();
   document.body.style.overflow = "hidden";
   form.elements.name.focus();
 }
 
 function closeCheckoutModal() {
-  if (!checkoutModal || checkoutModal.hidden) return;
-  checkoutModal.hidden = true;
-  document.body.style.overflow = "";
-  if (checkoutOpener && document.contains(checkoutOpener)) checkoutOpener.focus();
+  if (checkoutModal?.open) checkoutModal.close();
 }
 
 /**
@@ -1392,10 +1415,18 @@ function submitCheckout(form) {
   else if (!/\d|^s\/?n$|sem n[úu]mero/i.test(number)) { problem = "Digite o número da casa ou do prédio (ou s/n)."; field = "number"; }
   else if (neighborhood.length < 2) { problem = "Digite o bairro."; field = "neighborhood"; }
 
+  form.querySelectorAll("[aria-invalid]").forEach((input) => {
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
+  });
+
   if (problem) {
     const error = form.querySelector(".checkout-error");
     error.textContent = problem;
     error.hidden = false;
+    error.id = "ck-error";
+    form.elements[field].setAttribute("aria-invalid", "true");
+    form.elements[field].setAttribute("aria-describedby", "ck-error");
     form.elements[field].focus();
     return;
   }
@@ -1450,7 +1481,7 @@ document.addEventListener("click", (event) => {
   const action = trigger.dataset.cartAction;
 
   if (action === "open") {
-    showView("carrinho");
+    goToView("carrinho");
     closeMenu();
     return;
   }
@@ -1467,7 +1498,7 @@ document.addEventListener("click", (event) => {
   const added = addToCart(product, size, color);
   if (added) trackEvent("add_carrinho", { produto: product.name, tamanho: size || "-", cor: color || "-" });
   if (action === "buy") {
-    showView("carrinho"); // "Comprar já": vai direto para o pedido
+    goToView("carrinho"); // "Comprar já": vai direto para o pedido
     closeMenu();
   } else {
     showCartToast(added
@@ -1499,7 +1530,7 @@ cartContent.addEventListener("click", (event) => {
     cart = [];
     saveCart();
   } else if (button.hasAttribute("data-cart-shop")) {
-    showView("pronto-entrega");
+    goToView("pronto-entrega");
   } else if (button.hasAttribute("data-cart-checkout")) {
     checkout();
   }
@@ -1587,15 +1618,15 @@ function renderHome() {
   const homePhotoItems = photoshoot.map((photo, index) => `
     <figure class="home-photo-item" data-photo-index="${index}">
       <button class="home-photo-open" type="button" aria-label="Ampliar foto ${index + 1} do ensaio">
-        <img src="${esc(photo.file)}" alt="${esc(photo.alt)}" draggable="false">
+        <img src="${esc(photo.file)}" alt="${esc(photo.alt)}" draggable="false" loading="${index === 0 ? "eager" : "lazy"}" decoding="async">
       </button>
     </figure>
   `).join("");
   const homePhotoCopies = photoshoot.map((photo, index) => `
     <figure class="home-photo-item" data-photo-index="${index}">
-      <button class="home-photo-open" type="button" tabindex="-1" aria-hidden="true">
-        <img src="${esc(photo.file)}" alt="" draggable="false">
-      </button>
+      <div class="home-photo-open">
+        <img src="${esc(photo.file)}" alt="" draggable="false" loading="lazy" decoding="async">
+      </div>
     </figure>
   `).join("");
   homePhotosTrack.innerHTML = `
@@ -1609,13 +1640,11 @@ function renderHome() {
     return `
       <button class="home-product-card" type="button" data-color="${esc(color.name)}">
         <span class="home-product-image">
-          <img src="${esc(image)}" alt="${esc(`${product.name} na cor ${color.name}`)}">
+          <img src="${esc(image)}" alt="">
         </span>
         <span class="home-product-copy">
-          <span class="home-product-label">POLO ALUZ / ${esc(color.name.toUpperCase())}</span>
           <span class="home-product-name">POLO ${esc(color.name.toUpperCase())}</span>
           <span class="home-product-price">${esc(getPriceLabel(product))}</span>
-          <span class="home-product-cta">VER PRODUTO <span aria-hidden="true">↗</span></span>
         </span>
       </button>
     `;
@@ -1623,7 +1652,7 @@ function renderHome() {
 
   homeProducts.querySelectorAll(".home-product-card").forEach((card) => {
     card.addEventListener("click", () => {
-      showView("pronto-entrega");
+      showView("pronto-entrega", false); // openProductDetail já grava a rota (uma entrada só no histórico)
       openProductDetail(product, card.dataset.color);
     });
   });
@@ -1759,39 +1788,60 @@ homePhotosTrack.addEventListener("click", (event) => {
 });
 
 let homeAutoPaused = false;
+let homeUserPaused = false;   // botão "Pausar"
 let homePointerHover = false;
 let homeTouchActive = false;
 let homeFocusWithin = false;
+let homeVisible = false;      // a animação só roda com a Home na tela
+let homeLoopWidth = 0;        // largura de um grupo de fotos (medida só quando o tamanho muda)
 let homeAutoScrollPosition = null;
 let homeAutoLastFrame = 0;
 let homeAutoFrame = 0;
+let homeTouchTimer;
 const homeMotionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-function updateHomeAutoPause() {
-  const shouldPause = homePointerHover || homeTouchActive || homeFocusWithin;
-  if (shouldPause && !homeAutoPaused) homeAutoScrollPosition = homePhotosTrack.scrollLeft;
-  homeAutoPaused = shouldPause;
-}
+const homePauseButton = document.querySelector(".home-pause");
 
 function animateHomePhotos(timestamp) {
   const elapsed = homeAutoLastFrame ? Math.min(timestamp - homeAutoLastFrame, 50) : 0;
   homeAutoLastFrame = timestamp;
-
-  const groups = homePhotosTrack.querySelectorAll(".home-photo-group");
-  if (!homeAutoPaused && !document.hidden && groups.length > 1 && elapsed > 0) {
-    const trackLeft = homePhotosTrack.getBoundingClientRect().left;
-    const loopWidth = groups[1].getBoundingClientRect().left - trackLeft + homePhotosTrack.scrollLeft;
-    if (loopWidth > 0) {
-      if (homeAutoScrollPosition === null || homeAutoScrollPosition >= loopWidth) {
-        homeAutoScrollPosition = homePhotosTrack.scrollLeft % loopWidth;
-      }
-      homeAutoScrollPosition = (homeAutoScrollPosition + elapsed * 0.03) % loopWidth;
-      homePhotosTrack.scrollLeft = homeAutoScrollPosition;
-    }
+  if (homeLoopWidth > 0 && elapsed > 0) {
+    homeAutoScrollPosition = ((homeAutoScrollPosition ?? homePhotosTrack.scrollLeft) + elapsed * 0.03) % homeLoopWidth;
+    homePhotosTrack.scrollLeft = homeAutoScrollPosition;
   }
-
   homeAutoFrame = requestAnimationFrame(animateHomePhotos);
 }
+
+/** Liga ou desliga a animação conforme a visibilidade, as pausas e a preferência de movimento. */
+function syncHomeAnimation() {
+  cancelAnimationFrame(homeAutoFrame);
+  homeAutoFrame = 0;
+  homeAutoLastFrame = 0;
+  homeAutoScrollPosition = null; // retoma de onde o visitante deixou
+  if (homeVisible && !homeAutoPaused && !homeMotionPreference.matches) {
+    homeAutoFrame = requestAnimationFrame(animateHomePhotos);
+  }
+}
+
+function updateHomeAutoPause() {
+  homeAutoPaused = homeUserPaused || homePointerHover || homeTouchActive || homeFocusWithin;
+  syncHomeAnimation();
+}
+
+homePauseButton.addEventListener("click", () => {
+  homeUserPaused = !homeUserPaused;
+  homePauseButton.textContent = homeUserPaused ? "Retomar" : "Pausar";
+  updateHomeAutoPause();
+});
+
+new ResizeObserver(() => {
+  const [first, second] = homePhotosTrack.querySelectorAll(".home-photo-group");
+  homeLoopWidth = second ? second.offsetLeft - first.offsetLeft : 0;
+}).observe(homePhotosTrack);
+
+new IntersectionObserver(([entry]) => {
+  homeVisible = entry.isIntersecting;
+  syncHomeAnimation();
+}).observe(homePhotosTrack);
 
 homePhotosTrack.addEventListener("pointerenter", (event) => {
   if (event.pointerType === "mouse") {
@@ -1818,29 +1868,23 @@ homePhotosTrack.addEventListener("focusout", (event) => {
   }
 });
 homePhotosTrack.addEventListener("touchstart", () => {
+  clearTimeout(homeTouchTimer);
   homeTouchActive = true;
   updateHomeAutoPause();
 }, { passive: true });
-homePhotosTrack.addEventListener("touchend", () => {
-  homeAutoScrollPosition = homePhotosTrack.scrollLeft;
-  homeTouchActive = false;
-  updateHomeAutoPause();
-}, { passive: true });
-homePhotosTrack.addEventListener("touchcancel", () => {
-  homeAutoScrollPosition = homePhotosTrack.scrollLeft;
-  homeTouchActive = false;
-  updateHomeAutoPause();
-}, { passive: true });
 
-homeMotionPreference.addEventListener("change", (event) => {
-  if (event.matches) {
-    cancelAnimationFrame(homeAutoFrame);
-    homeAutoFrame = 0;
-    homeAutoLastFrame = 0;
-  } else if (homeAutoFrame === 0) {
-    homeAutoFrame = requestAnimationFrame(animateHomePhotos);
-  }
-});
+// Espera 2s depois do toque, para não cortar a inércia da rolagem
+function resumeAfterTouch() {
+  clearTimeout(homeTouchTimer);
+  homeTouchTimer = setTimeout(() => {
+    homeTouchActive = false;
+    updateHomeAutoPause();
+  }, 2000);
+}
+homePhotosTrack.addEventListener("touchend", resumeAfterTouch, { passive: true });
+homePhotosTrack.addEventListener("touchcancel", resumeAfterTouch, { passive: true });
+
+homeMotionPreference.addEventListener("change", syncHomeAnimation);
 
 lightbox.addEventListener("click", (event) => {
   // O lightbox ocupa a tela toda, então as áreas vazias ao redor da foto também fecham a janela
@@ -1873,22 +1917,24 @@ lightboxImage.addEventListener("error", () => { lightboxCount.textContent += " �
 
 renderPhotoshoot();
 renderHome();
-if (!homeMotionPreference.matches) homeAutoFrame = requestAnimationFrame(animateHomePhotos);
 
 // ================================= STEP 9: Eventos e estado inicial =================================
 
 // Cada botão da barra lateral abre a view indicada no seu `data-view`
 sideSectionButtons.forEach((button) => {
   button.addEventListener("click", (event) => {
+    if (isModifiedClick(event)) return;
     event.preventDefault();
-    showView(button.dataset.view);
+    goToView(button.dataset.view);
     closeMenu(); // no celular, fecha o menu depois de escolher a seção
   });
 });
 
 // Clicar na logo leva de volta à página inicial
-brandButton.addEventListener("click", () => {
-  showView("inicio");
+brandButton.addEventListener("click", (event) => {
+  if (isModifiedClick(event)) return;
+  event.preventDefault();
+  goToView("inicio");
   closeMenu();
 });
 
@@ -1896,8 +1942,6 @@ brandButton.addEventListener("click", () => {
 // - Com texto: garante que o catálogo esteja aberto (fechando qualquer detalhe) e redesenha a lista.
 // - Sem texto (campo apagado): se já está no catálogo, volta a mostrar todas as peças;
 //   em outra view, não faz nada (não tira o visitante de onde ele está).
-let searchMenuCloseTimer;
-
 searchInput.addEventListener("input", () => {
   const hasTerm = normalizeText(searchInput.value) !== "";
 
@@ -1907,15 +1951,9 @@ searchInput.addEventListener("input", () => {
     closeProductDetail();
     renderProducts();
   }
-
-  clearTimeout(searchMenuCloseTimer);
-  if (MOBILE_MENU_QUERY.matches && sidebar.classList.contains("menu-open")) {
-    searchMenuCloseTimer = setTimeout(() => {
-      closeMenu();
-      searchInput.blur();
-    }, 500);
-  }
 });
+
+document.querySelector(".skip-link").addEventListener("click", focusViewTitle);
 
 // Foto que não carrega (arquivo ausente ou nome diferente): troca o ícone de imagem quebrada pela silhueta da peça.
 // Vale para as <img> com data-slug (fotos principais) e para as miniaturas (que somem); o evento "error" não "borbulha", por isso a escuta é na fase de captura.
@@ -1973,7 +2011,6 @@ const MOBILE_MENU_QUERY = window.matchMedia("(max-width: 900px)");
  *  - Atualiza aria-expanded e aria-label do botão, para leitores de tela
  */
 function setMenuOpen(open) {
-  clearTimeout(searchMenuCloseTimer);
   sidebar.classList.toggle("menu-open", open);
   menuToggle.setAttribute("aria-expanded", String(open));
   menuToggle.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");
@@ -1987,6 +2024,11 @@ function closeMenu() {
 // Botão hambúrguer: alterna entre aberto e fechado
 menuToggle.addEventListener("click", () => {
   setMenuOpen(!sidebar.classList.contains("menu-open"));
+});
+
+cartToggle.addEventListener("click", () => {
+  goToView("carrinho");
+  closeMenu();
 });
 
 // Tocar em qualquer lugar fora da barra do topo fecha o menu
@@ -2023,7 +2065,7 @@ const intro = document.querySelector("#intro");
 if (intro && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
   intro.remove();
 } else if (intro) {
-  const INTRO_MS = 2500; // quanto tempo a intro fica na tela antes de abrir o site
+  const INTRO_MS = 1500; // quanto tempo a intro fica na tela antes de abrir o site
 
   /**
    * Encerra a intro: dispara a animação de saída e remove o elemento do DOM.

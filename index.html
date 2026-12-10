@@ -60,8 +60,10 @@
       gtag("js", new Date());
       gtag("config", "G-XXXXXXXXXX");
     </script> -->
+    <!-- Fonte dos títulos baixada cedo, para evitar a troca visível -->
+    <link rel="preload" href="fonts/anton-latin-400.woff2" as="font" type="font/woff2" crossorigin />
     <!-- Folha de estilos; o parâmetro "?v=" força o navegador a recarregar o CSS após mudanças -->
-    <link rel="stylesheet" href="css/styles.css?v=58" />
+    <link rel="stylesheet" href="css/styles.css?v=60" />
   </head>
   <body>
     <!-- ================================= INTRO: animação de abertura ================================= -->
@@ -80,20 +82,34 @@
     </script>
 
     <!-- ================================= APP SHELL: barra lateral + área principal ================================= -->
+    <!-- Atalho de teclado. É um botão porque um link "#..." mudaria a rota do site -->
+    <button class="skip-link" type="button">Pular para o conteúdo</button>
+
     <div class="app-shell">
       <!-- ---------------------------- Barra lateral (navegação) ---------------------------- -->
-      <aside class="sidebar" aria-label="Navegação lateral">
+      <header class="sidebar">
         <!-- Logo da marca: ao clicar, script.js volta para a página inicial -->
         <div class="brand-row">
-          <button class="brand" type="button" aria-label="Ir para o início">
+          <a class="brand" href="#inicio" aria-label="ALUZ, ir para o início">
             <img class="brand-logo" src="fotos/logo_intro.png" alt="ALUZ" />
-          </button>
-          <!-- Botão hambúrguer: só aparece em telas até 900px (ver CSS). script.js liga/desliga a classe "menu-open" na sidebar -->
-          <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar-menu">
-            <span class="menu-toggle-bar"></span>
-            <span class="menu-toggle-bar"></span>
-            <span class="menu-toggle-bar"></span>
-          </button>
+          </a>
+          <div class="header-actions">
+            <!-- Atalho para abrir o carrinho, com contador atualizado por script.js -->
+            <button class="cart-toggle" type="button" aria-label="Abrir carrinho" aria-controls="cart-view">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 4h2l2.2 11a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L22 9H6"></path>
+                <circle cx="10" cy="20" r="1"></circle>
+                <circle cx="18" cy="20" r="1"></circle>
+              </svg>
+              <span class="cart-toggle-badge" id="cart-toggle-badge" aria-hidden="true" hidden>0</span>
+            </button>
+            <!-- Botão hambúrguer: só aparece em telas até 900px (ver CSS). script.js liga/desliga a classe "menu-open" na sidebar -->
+            <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar-menu">
+              <span class="menu-toggle-bar"></span>
+              <span class="menu-toggle-bar"></span>
+              <span class="menu-toggle-bar"></span>
+            </button>
+          </div>
         </div>
 
         <!-- Menu (busca + seções). No desktop o wrapper é invisível (display: contents); no celular vira o painel que abre sob a barra do topo -->
@@ -102,7 +118,7 @@
         <!-- Campo de busca: o input fica invisível até receber foco (ver .search-row no CSS) e filtra os produtos -->
         <label class="search-row" for="search">
           <span>Pesquisar</span>
-          <input id="search" type="search" aria-label="Pesquisar" />
+          <input id="search" type="search" aria-label="Pesquisar" enterkeyhint="search" />
           <!-- Ícone de lupa (SVG inline) -->
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="6"></circle>
@@ -112,15 +128,15 @@
 
         <!-- Botões de seção: o atributo data-view é lido por script.js (showView) para decidir qual view mostrar -->
         <nav class="sidebar-sections" aria-label="Seções da ALUZ">
-          <button class="side-section-button active" type="button" data-view="inicio">Início</button>
-          <button class="side-section-button" type="button" data-view="pronto-entrega">Produtos</button>
+          <a class="side-section-button active" href="#inicio" data-view="inicio">Início</a>
+          <a class="side-section-button" href="#produtos" data-view="pronto-entrega">Produtos</a>
 
           <!-- Carrinho: o contador (#cart-badge) é atualizado por script.js e some quando o carrinho está vazio -->
-          <button class="side-section-button" type="button" data-view="carrinho">Carrinho<span class="cart-badge" id="cart-badge" hidden>0</span></button>
+          <a class="side-section-button" href="#carrinho" data-view="carrinho">Carrinho<span class="cart-badge" id="cart-badge" hidden>0</span></a>
 
-          <button class="side-section-button" type="button" data-view="ensaio-fotos">Ensaio de Fotos</button>
+          <a class="side-section-button" href="#ensaio" data-view="ensaio-fotos">Ensaio de Fotos</a>
 
-          <button class="side-section-button" type="button" data-view="informacoes">Informações</button>
+          <a class="side-section-button" href="#informacoes" data-view="informacoes">Informações</a>
 
         </nav>
 
@@ -128,17 +144,19 @@
         <div class="sidebar-contact" id="sidebar-contact"></div>
         </div>
 
-      </aside>
+      </header>
 
       <!-- ---------------------------- Área principal (views) ---------------------------- -->
       <main class="main-area">
         <!-- HOME — galeria do ensaio e atalhos para as duas cores da polo -->
         <section class="home-view" id="home-view" aria-label="Página inicial">
-          <div class="home-photos" aria-label="Ensaio da polo">
+          <h1 class="visually-hidden">ALUZ, streetwear da rua</h1>
+          <div class="home-photos" role="region" aria-label="Ensaio da polo">
             <div class="home-photos-track" id="home-photos-track"></div>
             <span class="home-photos-hint" aria-hidden="true">ARRASTE PARA VER MAIS →</span>
+            <button class="home-pause" type="button">Pausar</button>
           </div>
-          <div class="home-products" id="home-products" aria-label="Polos disponíveis"></div>
+          <div class="home-products" id="home-products" role="group" aria-label="Polos disponíveis"></div>
         </section>
 
         <!-- VIEW 1 — Produtos (catálogo): começa oculta (hidden) e é mostrada por script.js -->
@@ -148,14 +166,14 @@
             <div>
               <h1 id="catalog-title">Produtos</h1>
             </div>
-            <p class="catalog-count"><span id="product-count">0</span> PEÇAS</p>
+            <p class="catalog-count" role="status"><span id="product-count">0</span> PEÇAS</p>
           </div>
 
             <!-- Detalhe do produto / tela de medidas: preenchido por openProductDetail() e openMeasures().
                  Sem aria-live de propósito: ao abrir, o script move o foco para o título e o leitor de tela anuncia a tela nova -->
             <div class="product-detail" id="product-detail" hidden></div>
-          <!-- Lista de produtos: preenchida por renderProducts(); aria-live avisa leitores de tela quando a busca muda a lista -->
-          <div class="product-grid" id="product-grid" aria-live="polite"></div>
+          <!-- Lista de produtos: preenchida por renderProducts(); o contador acima avisa leitores de tela quando a busca muda a lista -->
+          <div class="product-grid" id="product-grid"></div>
 
         </section>
 
@@ -165,7 +183,7 @@
             <h1 id="photoshoot-title">Ensaio de Fotos</h1>
           </div>
           <!-- A galeria é desenhada por renderPhotoshoot() (js/app.js) a partir da lista `photoshoot` em js/data.js. -->
-          <div class="photoshoot-gallery" id="photoshoot-gallery" aria-label="Galeria do ensaio"></div>
+          <div class="photoshoot-gallery" id="photoshoot-gallery" role="region" aria-label="Galeria do ensaio"></div>
         </section>
 
         <!-- VIEW 3 — Carrinho: reaproveita o visual de "Informações"; o conteúdo é desenhado por renderCart() em script.js -->
@@ -173,7 +191,7 @@
           <div class="info-heading">
             <h1 id="cart-title">Carrinho</h1>
           </div>
-          <div class="cart-content" id="cart-content" aria-live="polite"></div>
+          <div class="cart-content" id="cart-content"></div>
         </section>
 
         <!-- VIEW 4 — Informações: como comprar, pagamento, envio e trocas (conteúdo vem de SITE_INFO em script.js) -->
@@ -186,9 +204,12 @@
       </main>
     </div>
 
+    <!-- Avisos curtos do carrinho para leitores de tela -->
+    <p class="visually-hidden" id="cart-status" role="status"></p>
+
     <!-- Scripts carregados no fim do body para que todos os elementos acima já existam; a ordem importa (data.js primeiro).
          Os parâmetros "?v=" forçam o navegador a recarregar os arquivos após mudanças -->
-    <script src="js/data.js?v=34"></script>
-    <script src="js/app.js?v=44"></script>
+    <script src="js/data.js?v=35"></script>
+    <script src="js/app.js?v=46"></script>
   </body>
 </html>
