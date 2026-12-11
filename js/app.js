@@ -4,7 +4,7 @@
  * Este arquivo controla toda a interatividade do site da ALUZ (streetwear underground):
  * a navegação entre as seções (com endereço próprio para cada tela), a listagem e a busca de produtos,
  * a página de detalhe de cada peça (galeria, tabela de medidas e tamanho), o carrinho de compras
- * (pedido finalizado pelo WhatsApp) e a animação de introdução (intro) exibida ao abrir o site.
+ * (checkout pelo Mercado Pago ou pedido enviado pelo WhatsApp) e a animação de introdução (intro) exibida ao abrir o site.
  *
  * Os dados (produtos, WhatsApp, informações da loja, frete) ficam em js/data.js, que precisa ser carregado antes deste.
  * O HTML de cada tela é gerado via template strings e injetado no DOM definido em `index.html`;
@@ -16,7 +16,7 @@
  *  - Alternar entre as views: "Produtos", "Ensaio de Fotos", "Carrinho" e "Informações"
  *  - Renderizar a lista de produtos com filtro por texto digitado na busca
  *  - Abrir o detalhe do produto (galeria com miniaturas) e a tela de medidas, movendo o foco para o título
- *  - Carrinho: botões "Colocar no carrinho" e "Comprar já", tamanho, quantidade, frete por CEP, total e finalização do pedido no WhatsApp (salvo no localStorage)
+ *  - Carrinho: botões "Colocar no carrinho" e "Comprar já", tamanho, quantidade, frete por CEP, total e checkout pelo Mercado Pago ou WhatsApp
  *  - Montar os contatos da barra lateral e a view "Informações" a partir de SITE_INFO (renderStoreInfo)
  *  - Ensaio de Fotos: galeria vinda de `photoshoot` (data.js) e lightbox para ampliar
  *  - Métricas: trackEvent() avisa o Plausible/Google Analytics sobre as ações importantes (só mede se um desses scripts for adicionado ao index.html)
@@ -791,8 +791,8 @@ function renderStoreInfo() {
         <li>Escolha a peça no catálogo.</li>
         <li>Toque em “Colocar no carrinho” (ou em “Comprar já” para ir direto ao pedido).</li>
         <li>No carrinho, confira tamanhos e quantidades e calcule o frete com o seu CEP.</li>
-        <li>Toque em “Finalizar pedido”, informe nome, CPF, endereço e telefone: o WhatsApp abre com o pedido pronto.</li>
-        <li>Combinamos o pagamento por lá.</li>
+        <li>No carrinho, toque em “Finalizar pedido” e informe seus dados para pagar pelo checkout seguro do Mercado Pago.</li>
+        <li>Se preferir, você também pode enviar o pedido pelo WhatsApp e combinar o pagamento com a loja.</li>
       </ol>`]
   ];
   if (SITE_INFO.payment.length) {
@@ -805,7 +805,7 @@ function renderStoreInfo() {
   }
   const privacyText = SITE_INFO.privacy.trim();
   if (privacyText) {
-    blocks.push(["Política de privacidade", '<button class="info-policy-button" type="button" data-policy-open="privacy">Ler política</button>']);
+    blocks.push(["Aviso de privacidade", '<button class="info-policy-button" type="button" data-policy-open="privacy">Ler aviso</button>']);
   }
   const returnsText = SITE_INFO.returns.trim();
   if (returnsText) {
@@ -828,7 +828,7 @@ function renderStoreInfo() {
   blocks.push(["Contato", `<div class="info-links">${contactLinks}</div>`]);
 
   const policies = [
-    ...(privacyText ? [{ id: "privacy", title: "Política de privacidade", text: privacyText }] : []),
+    ...(privacyText ? [{ id: "privacy", title: "Aviso de privacidade", text: privacyText }] : []),
     ...(returnsText ? [{ id: "returns", title: "Trocas e devoluções", text: returnsText }] : [])
   ];
   const policyDialogs = policies.map((policy) => `
@@ -1126,9 +1126,13 @@ function showCartToast(message) {
  * @returns {void}
  */
 function renderCart() {
+  const paymentReturnNotice = new URLSearchParams(location.search).get("checkout_return") === "1"
+    ? `<p class="cart-note" role="status">Você voltou do checkout. Confira o status na sua conta Mercado Pago; o retorno ao site, por si só, não confirma o pagamento.</p>`
+    : "";
   if (cart.length === 0) {
     cartContent.innerHTML = `
       <div class="cart-empty">
+        ${paymentReturnNotice}
         <p>Seu carrinho está vazio.</p>
         <button class="buy-now-button" type="button" data-cart-shop>VER PRODUTOS</button>
       </div>`;
@@ -1189,6 +1193,7 @@ function renderCart() {
 
   const { units, subtotalText, shippingText, totalText } = getCartTotals();
   cartContent.innerHTML = `
+    ${paymentReturnNotice}
     <div class="cart-layout">
       <div class="cart-items">${rows}</div>
       <aside class="cart-summary" aria-label="Resumo do pedido">
@@ -1209,7 +1214,7 @@ function renderCart() {
         </form>
         <p class="cart-error" role="alert" hidden></p>
         <button class="buy-now-button cart-checkout" type="button" data-cart-checkout>FINALIZAR PEDIDO</button>
-        <p class="cart-note">Na próxima tela você informa seus dados e o WhatsApp abre com o pedido pronto. O pagamento combinamos por lá.</p>
+        <p class="cart-note">Na próxima tela você informa os dados de entrega e escolhe pagar pelo Mercado Pago ou enviar o pedido pelo WhatsApp.</p>
         <div class="cart-secondary">
           <button class="cart-link" type="button" data-cart-shop>Continuar comprando</button>
           <button class="cart-link" type="button" data-cart-clear>Esvaziar carrinho</button>
@@ -1321,8 +1326,9 @@ function buildCheckoutModal() {
 
       <dl class="checkout-total"><div><dt>Total com frete</dt><dd data-checkout-total></dd></div></dl>
       <p class="checkout-error" role="alert" hidden></p>
-      <button class="buy-now-button checkout-submit" type="submit">ENVIAR PEDIDO NO WHATSAPP</button>
-      <p class="cart-note">Seus dados vão só para o WhatsApp da loja e não ficam salvos neste site.</p>
+      <button class="buy-now-button checkout-submit" type="submit">PAGAR COM MERCADO PAGO</button>
+      <button class="cart-link" type="button" data-checkout-whatsapp>ENVIAR PEDIDO PELO WHATSAPP</button>
+      <p class="cart-note">Para pagar, seus dados serão enviados ao Mercado Pago. Se escolher WhatsApp, eles serão incluídos na mensagem para a loja.</p>
     </form>`;
   document.body.appendChild(checkoutModal);
 
@@ -1343,6 +1349,10 @@ function buildCheckoutModal() {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     submitCheckout(form);
+  });
+
+  form.querySelector("[data-checkout-whatsapp]").addEventListener("click", () => {
+    submitCheckout(form, false);
   });
 
   checkoutModal.addEventListener("click", (event) => {
@@ -1389,12 +1399,12 @@ function closeCheckoutModal() {
 }
 
 /**
- * Valida os dados e abre o WhatsApp com o pedido completo (itens, frete, total e dados de entrega).
+ * Valida os dados e inicia o checkout do Mercado Pago ou abre o pedido completo no WhatsApp.
  *
  * @param {HTMLFormElement} form
  * @returns {void}
  */
-function submitCheckout(form) {
+async function submitCheckout(form, useMercadoPago = true) {
   const clean = (text) => String(text).trim().replace(/\s+/g, " ");
   const name = clean(checkoutData.name);
   const surname = clean(checkoutData.surname);
@@ -1458,9 +1468,93 @@ function submitCheckout(form) {
     `Endereço: ${address}`
   ].join("\n");
 
-  trackEvent("pedido_whatsapp", { itens: totals.units, valor: totals.totalText });
-  window.open(getOrderLink(message), "_blank", "noopener");
-  closeCheckoutModal();
+  if (!useMercadoPago) {
+    trackEvent("pedido_whatsapp", { itens: totals.units, valor: totals.totalText });
+    window.open(getOrderLink(message), "_blank", "noopener");
+    closeCheckoutModal();
+    return;
+  }
+
+  if (cart.some((line) => parsePrice(findProduct(line.name).price) === null)) {
+    const error = form.querySelector(".checkout-error");
+    error.textContent = "Há produtos sem preço definido. Remova-os do carrinho para pagar pelo Mercado Pago.";
+    error.hidden = false;
+    return;
+  }
+
+  const submitButton = form.querySelector(".checkout-submit");
+  const whatsappButton = form.querySelector("[data-checkout-whatsapp]");
+  const error = form.querySelector(".checkout-error");
+  submitButton.disabled = true;
+  whatsappButton.disabled = true;
+  submitButton.textContent = "CONECTANDO AO MERCADO PAGO...";
+  error.hidden = true;
+
+  try {
+    const response = await fetch("/api/create-preference", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: cart.map(({ name, size, color, qty }) => ({ name, size, color, qty })),
+        cep: cartShipping.cep,
+        customer: {
+          name,
+          surname,
+          cpf: checkoutData.cpf.replace(/\D/g, ""),
+          email,
+          phone: phoneDigits,
+          street,
+          number,
+          complement,
+          neighborhood
+        }
+      })
+    });
+    const contentType = response.headers.get("content-type") || "";
+    let result;
+    try {
+      result = await response.json();
+    } catch (parseError) {
+      console.error("[ALUZ] Resposta inválida do endpoint de pagamento.", {
+        status: response.status,
+        contentType,
+        error: parseError
+      });
+      throw new Error(
+        response.status === 404 || contentType.includes("text/html")
+          ? "O endpoint do pagamento não foi encontrado. Publique o projeto na Vercel incluindo a pasta api/."
+          : "O servidor de pagamento retornou uma resposta vazia ou inválida. Confira os logs da função na Vercel."
+      );
+    }
+    if (!response.ok) {
+      throw new Error(result && typeof result.error === "string"
+        ? result.error
+        : "Não foi possível iniciar o pagamento.");
+    }
+    if (!result || typeof result.init_point !== "string") {
+      throw new Error("O servidor não retornou o link de pagamento. Confira os logs da função na Vercel.");
+    }
+
+    const checkoutUrl = new URL(result.init_point);
+    if (
+      checkoutUrl.protocol !== "https:" ||
+      !["www.mercadopago.com.br", "www.mercadopago.com", "sandbox.mercadopago.com", "sandbox.mercadopago.com.br"].includes(checkoutUrl.hostname)
+    ) {
+      throw new Error("O Mercado Pago retornou um endereço de pagamento inválido.");
+    }
+
+    trackEvent("checkout_mercadopago", { itens: totals.units, valor: totals.totalText });
+    window.location.assign(checkoutUrl.href);
+  } catch (requestError) {
+    console.error("[ALUZ] Não foi possível criar o checkout do Mercado Pago.", requestError);
+    error.textContent = requestError instanceof Error
+      ? requestError.message
+      : "Não foi possível iniciar o pagamento. Tente novamente ou envie o pedido pelo WhatsApp.";
+    error.hidden = false;
+    submitButton.disabled = false;
+    whatsappButton.disabled = false;
+    submitButton.textContent = "PAGAR COM MERCADO PAGO";
+  }
 }
 
 // Botões "Colocar no carrinho" / "Comprar já" (nos cards, no detalhe e nas medidas), escolha de tamanho e atalho do aviso.

@@ -2572,6 +2572,12 @@ body {
   font-size: 12px;
 }
 
+.checkout-card [data-checkout-whatsapp] {
+  width: 100%;
+  margin-top: 8px;
+  text-align: center;
+}
+
 .checkout-card .cart-note {
   margin: 12px 0 0;
 }

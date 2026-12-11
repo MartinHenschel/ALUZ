@@ -19,12 +19,12 @@ const WHATSAPP_NUMBER = "5547989288039";
 // Preencha os campos abaixo; o que ficar vazio simplesmente não aparece no site.
 const SITE_INFO = {
   instagram : "aluzlab",   // usuário do Instagram, com ou sem @ (ex.: "aluz.streetwear") -> aparece um botão "Instagram"
-  payment   : [],   // formas de pagamento (ex.: ["Pix", "Cartão de crédito em até 3x"]) -> bloco "Pagamento"
+  payment   : ["Checkout pelo Mercado Pago; as formas disponíveis aparecem na tela de pagamento."], // formas mostradas no bloco "Pagamento"
   shipping  : "",   // texto extra sobre o envio (ex.: "Enviamos para todo o Brasil pelos Correios.") -> aparece no bloco "Envio e prazo", acima da tabela de frete por região (que vem de SHIPPING)
   returns   : `Desistência: você pode desistir da compra em até 7 dias corridos após receber a peça. Avise pelo WhatsApp (47) 98928-8039.
 
 Defeito: se a peça chegar com defeito, avise com fotos pelo mesmo canal. Resolvemos em até 15 dias, conforme o Código de Defesa do Consumidor.`, // política de trocas e devoluções -> bloco "Trocas e devoluções"
-  privacy   : "",     // política de privacidade (aceita "\n" para quebrar linha) -> bloco "Política de privacidade"
+  privacy   : `Os dados informados para pagamento, contato e entrega são processados pelo servidor da loja e enviados ao Mercado Pago para criar o checkout. Se você optar pelo WhatsApp, os dados do pedido são incluídos na mensagem enviada à loja. O carrinho fica armazenado localmente no navegador.`, // aviso exibido em Informações; completar com os detalhes de privacidade da loja
   email     : "",   // e-mail da loja (ex.: "contato@aluz.com.br") -> aparece um botão "E-mail" nos contatos
   dropsList : false,// true = mostra em "Informações" o botão "Quero ser avisado" (abre o WhatsApp pedindo entrada na lista de avisos de drops).
                     // Ligue só se você realmente for avisar os clientes: o site apenas recebe o pedido por mensagem, a lista é sua.
