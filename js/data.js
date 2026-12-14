@@ -24,7 +24,7 @@ const SITE_INFO = {
   returns   : `Desistência: você pode desistir da compra em até 7 dias corridos após receber a peça. Avise pelo WhatsApp (47) 98928-8039.
 
 Defeito: se a peça chegar com defeito, avise com fotos pelo mesmo canal. Resolvemos em até 15 dias, conforme o Código de Defesa do Consumidor.`, // política de trocas e devoluções -> bloco "Trocas e devoluções"
-  privacy   : `Os dados informados para pagamento, contato e entrega são processados pelo servidor da loja e enviados ao Mercado Pago para criar o checkout. Se você optar pelo WhatsApp, os dados do pedido são incluídos na mensagem enviada à loja. O carrinho fica armazenado localmente no navegador.`, // aviso exibido em Informações; completar com os detalhes de privacidade da loja
+  privacy   : `Os dados de contato, itens e entrega informados no checkout são enviados ao servidor da loja e armazenados no Supabase da ALUZ para gestão e envio do pedido. O CPF é enviado ao Mercado Pago para processar o pagamento e não é copiado para esse banco. Se você optar pelo WhatsApp, os dados do pedido são incluídos na mensagem enviada à loja. O carrinho fica armazenado localmente no navegador.`, // aviso exibido em Informações; completar com os detalhes de privacidade da loja
   email     : "",   // e-mail da loja (ex.: "contato@aluz.com.br") -> aparece um botão "E-mail" nos contatos
   dropsList : false,// true = mostra em "Informações" o botão "Quero ser avisado" (abre o WhatsApp pedindo entrada na lista de avisos de drops).
                     // Ligue só se você realmente for avisar os clientes: o site apenas recebe o pedido por mensagem, a lista é sua.

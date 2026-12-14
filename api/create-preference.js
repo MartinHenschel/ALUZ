@@ -1,4 +1,5 @@
 const { randomUUID } = require("node:crypto");
+const { getSupabaseConfig, insertOrder } = require("../lib/order-store");
 
 const PRODUCTS = {
   "Camiseta Ying Yang ALUZ": { price: 130, sizes: [], colors: [] },
@@ -101,6 +102,12 @@ module.exports = async function createPreference(req, res) {
     console.error("[ALUZ] Configure MERCADOPAGO_ACCESS_TOKEN e SITE_URL no ambiente da Vercel.");
     return sendError(res, 503, "O pagamento ainda não está configurado. Fale com a loja pelo WhatsApp.");
   }
+  try {
+    getSupabaseConfig();
+  } catch {
+    console.error("[ALUZ] Configure SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY no ambiente da Vercel.");
+    return sendError(res, 503, "O registro de pedidos ainda não está configurado. Fale com a loja pelo WhatsApp.");
+  }
 
   const origin = req.headers.origin;
   if (origin) {
@@ -141,6 +148,7 @@ module.exports = async function createPreference(req, res) {
   let units = 0;
   let subtotal = 0;
   const preferenceItems = [];
+  const orderItems = [];
   for (const item of items) {
     const product = item && PRODUCTS[item.name];
     const size = item && typeof item.size === "string" ? item.size : "";
@@ -163,6 +171,13 @@ module.exports = async function createPreference(req, res) {
       quantity,
       currency_id: "BRL",
       unit_price: product.price
+    });
+    orderItems.push({
+      name: item.name,
+      size,
+      color,
+      quantity,
+      unit_price_cents: Math.round(product.price * 100)
     });
   }
 
@@ -205,6 +220,7 @@ module.exports = async function createPreference(req, res) {
   });
 
   const returnUrl = `${siteUrl}/?checkout_return=1#carrinho`;
+  const orderId = randomUUID();
   const preferenceBody = {
     items: preferenceItems,
     payer: {
@@ -239,7 +255,8 @@ module.exports = async function createPreference(req, res) {
       failure: returnUrl
     },
     auto_return: "approved",
-    external_reference: randomUUID(),
+    notification_url: `${siteUrl}/api/mercadopago-webhook`,
+    external_reference: orderId,
     statement_descriptor: "ALUZ"
   };
 
@@ -259,6 +276,36 @@ module.exports = async function createPreference(req, res) {
     if (!response.ok || typeof result.init_point !== "string") {
       console.error(`[ALUZ] Mercado Pago recusou a preferência (HTTP ${response.status}).`);
       return sendError(res, 502, "O Mercado Pago não conseguiu iniciar o pagamento. Tente novamente.");
+    }
+    try {
+      await insertOrder({
+        id: orderId,
+        customer: {
+          name: `${customer.name} ${customer.surname}`,
+          email: customer.email,
+          phone: customer.phone
+        },
+        items: orderItems,
+        shipping_address: {
+          cep,
+          street: customer.street,
+          number: customer.number,
+          complement: customer.complement,
+          neighborhood: postalAddress.neighborhood,
+          city: postalAddress.city,
+          state: postalAddress.state
+        },
+        subtotal_cents: Math.round(subtotal * 100),
+        shipping_cents: Math.round(postalAddress.shipping * 100),
+        total_cents: Math.round((subtotal + postalAddress.shipping) * 100),
+        status: "created",
+        payment_status: "pending",
+        payment_method: "Mercado Pago",
+        preference_id: String(result.id || "")
+      });
+    } catch {
+      console.error("[ALUZ] Não foi possível registrar o pedido antes de liberar o checkout.");
+      return sendError(res, 503, "Não foi possível registrar seu pedido agora. Tente novamente ou fale com a loja pelo WhatsApp.");
     }
     return res.status(200).json({ init_point: result.init_point });
   } catch (error) {
