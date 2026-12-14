@@ -27,10 +27,10 @@ O banco SQLite é criado automaticamente em `dados/pedidos.sqlite3`. Ele permane
 
 O checkout público usa as funções da Vercel. Os pedidos são primeiro salvos no Supabase; o aplicativo local consulta a API protegida e importa novos pedidos e mudanças de pagamento. Se o computador estiver desligado, os pedidos ficam no banco online para serem importados quando o aplicativo voltar a funcionar.
 
-1. Crie um projeto Supabase. No **SQL Editor**, execute o arquivo `supabase/schema.sql` deste repositório.
+1. Crie um projeto Supabase. Abra o **SQL Editor**, escolha **New query**, cole o conteúdo de `supabase/schema.sql` deste repositório e clique em **Run**.
 2. Na Vercel, em **Settings → Environment Variables**, configure:
-   - `SUPABASE_URL`: URL HTTPS do projeto Supabase.
-   - `SUPABASE_SERVICE_ROLE_KEY`: chave `service_role` do Supabase. Mantenha-a somente nas variáveis da Vercel; nunca a coloque nos arquivos públicos do site.
+   - `SUPABASE_URL`: URL HTTPS do projeto Supabase, disponível no botão **Connect** do projeto.
+   - `SUPABASE_SECRET_KEY`: chave `sb_secret_...` da seção **Project Settings → API Keys → Secret keys**. Se não existir, crie uma. Não use a publishable key. Projetos antigos também podem usar `SUPABASE_SERVICE_ROLE_KEY`. Mantenha a chave somente nas variáveis da Vercel; nunca a coloque nos arquivos públicos do site.
    - `ORDER_SYNC_TOKEN`: segredo aleatório com pelo menos 32 caracteres. Para gerar no Windows com Python: `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
    - `MERCADOPAGO_WEBHOOK_SECRET`: segredo da assinatura de Webhooks gerado no painel do Mercado Pago.
 3. No painel do Mercado Pago, configure o evento **Payments** para `https://SEU-DOMINIO/api/mercadopago-webhook`. A rota consulta o pagamento na API do Mercado Pago antes de atualizar o status.

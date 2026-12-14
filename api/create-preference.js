@@ -105,7 +105,7 @@ module.exports = async function createPreference(req, res) {
   try {
     getSupabaseConfig();
   } catch {
-    console.error("[ALUZ] Configure SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY no ambiente da Vercel.");
+    console.error("[ALUZ] Configure SUPABASE_URL e SUPABASE_SECRET_KEY no ambiente da Vercel.");
     return sendError(res, 503, "O registro de pedidos ainda não está configurado. Fale com a loja pelo WhatsApp.");
   }
 
