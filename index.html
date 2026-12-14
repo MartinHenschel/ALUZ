@@ -1,0 +1,215 @@
+<!doctype html>
+<!--
+  ALUZ — Streetwear da Rua (index.html)
+
+  Página única (SPA simples) da loja ALUZ, com carrinho de compras. Este arquivo define apenas a ESTRUTURA do site;
+  a aparência fica em css/styles.css e o comportamento (navegação, catálogo, carrinho, WhatsApp, intro) em js/app.js.
+
+  Main functionality:
+   - Intro animada de abertura (#intro), exibida uma vez por sessão
+   - Barra lateral com logo, campo de busca e navegação entre as seções
+   - Em telas até 900px a barra lateral vira uma barra no topo, com botão hambúrguer (.menu-toggle) que abre o menu (#sidebar-menu)
+   - Navegação por "Início", "Produtos", "Carrinho", "Ensaio de Fotos" e "Informações"
+   - Carrinho (#cart-view): itens, tamanhos, quantidades, cálculo de frete por CEP e resumo montados por script.js em #cart-content; ao finalizar abre uma tela com os dados do cliente (nome, CPF, endereço, telefone) e o checkout segue para o Mercado Pago ou WhatsApp
+   - Contatos (#sidebar-contact) e conteúdo de "Informações" (#info-content) são montados por script.js a partir de SITE_INFO
+   - Contêineres vazios (#product-grid e #product-detail) preenchidos dinamicamente com os produtos
+
+  Arquivos relacionados:
+   - css/styles.css -> estilos (tema preto e branco, estética punk/skate)
+   - js/data.js     -> dados da loja: WhatsApp, informações (Instagram, pagamento...), frete e lista de produtos
+   - js/app.js      -> interatividade (navegação por URL, catálogo, busca, detalhe, carrinho, menu, intro)
+   - fonts/         -> fonte Anton dos títulos (licença OFL em fonts/OFL.txt)
+   - fotos/         -> logotipos, fotos de produtos e do ensaio
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Largura responsiva para celulares -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ALUZ — Streetwear da Rua</title>
+    <!-- Descrição exibida em resultados de busca (SEO) -->
+    <meta
+      name="description"
+      content="ALUZ — streetwear underground inspirado na energia das ruas."
+    />
+    <!-- Cor da barra do navegador no celular -->
+    <meta name="theme-color" content="#080808" />
+    <!-- Ícone da aba do navegador (favicon.svg: um "A" branco sobre fundo preto) -->
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <!-- Prévia ao compartilhar o link (WhatsApp, Instagram, Telegram...) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ALUZ" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:title" content="ALUZ — 100% brasil" />
+    <meta property="og:description" content="ALUZ — streetwear underground inspirado na energia das ruas." />
+    <!-- QUANDO O SITE TIVER ENDEREÇO (domínio): descomente as linhas abaixo e troque pelas URLs completas.
+         O og:image precisa ser um endereço absoluto (https://...) de uma imagem de uns 1200x630 px; sem ele, a prévia mostra só título e texto. -->
+    <!-- <meta property="og:url" content="https://SEU-DOMINIO.com.br/" /> -->
+    <!-- <meta property="og:image" content="https://SEU-DOMINIO.com.br/fotos/og-aluz.jpg" /> -->
+    <!-- <meta name="twitter:card" content="summary_large_image" /> -->
+    <!-- MÉTRICAS (opcional): quando escolher a ferramenta, descomente UMA das opções abaixo. O site já avisa a ferramenta
+         de cada ação importante (clique_contato, add_carrinho, ver_produto, compartilhar, avise_drops e
+         pedido_whatsapp); enquanto nenhum script abaixo estiver ativo, nada é medido nem enviado a ninguém.
+         Opção 1, Plausible (sem cookies); troque SEU-DOMINIO.com.br pelo domínio cadastrado na ferramenta: -->
+    <!-- <script defer data-domain="SEU-DOMINIO.com.br" src="https://plausible.io/js/script.js"></script> -->
+    <!-- Opção 2, Google Analytics 4; troque G-XXXXXXXXXX pelo seu ID de métrica:
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag("js", new Date());
+      gtag("config", "G-XXXXXXXXXX");
+    </script> -->
+    <!-- Fonte dos títulos baixada cedo, para evitar a troca visível -->
+    <link rel="preload" href="fonts/anton-latin-400.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Folha de estilos; o parâmetro "?v=" força o navegador a recarregar o CSS após mudanças -->
+    <link rel="stylesheet" href="css/styles.css?v=60" />
+  </head>
+  <body>
+    <!-- ================================= INTRO: animação de abertura ================================= -->
+    <!-- Camadas animadas pelo CSS: brilho (glow) -> clarão (flash). Escondida de leitores de tela (aria-hidden) -->
+    <div id="intro" aria-hidden="true">
+      <div class="intro-glow"></div>
+      <div class="intro-flash"></div>
+      <span class="intro-skip">clique para pular</span>
+    </div>
+    <!-- Script inline executado imediatamente: precisa rodar antes da primeira pintura para a intro não "piscar" em quem já a viu -->
+    <script>
+      // já viu a intro nesta sessão? então some na hora
+      try {
+        if (sessionStorage.getItem("aluzIntro")) document.getElementById("intro").remove();
+      } catch (e) {}
+    </script>
+
+    <!-- ================================= APP SHELL: barra lateral + área principal ================================= -->
+    <!-- Atalho de teclado. É um botão porque um link "#..." mudaria a rota do site -->
+    <button class="skip-link" type="button">Pular para o conteúdo</button>
+
+    <div class="app-shell">
+      <!-- ---------------------------- Barra lateral (navegação) ---------------------------- -->
+      <header class="sidebar">
+        <!-- Logo da marca: ao clicar, script.js volta para a página inicial -->
+        <div class="brand-row">
+          <a class="brand" href="#inicio" aria-label="ALUZ, ir para o início">
+            <img class="brand-logo" src="fotos/logo_intro.png" alt="ALUZ" />
+          </a>
+          <div class="header-actions">
+            <!-- Atalho para abrir o carrinho, com contador atualizado por script.js -->
+            <button class="cart-toggle" type="button" aria-label="Abrir carrinho" aria-controls="cart-view">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 4h2l2.2 11a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.4L22 9H6"></path>
+                <circle cx="10" cy="20" r="1"></circle>
+                <circle cx="18" cy="20" r="1"></circle>
+              </svg>
+              <span class="cart-toggle-badge" id="cart-toggle-badge" aria-hidden="true" hidden>0</span>
+            </button>
+            <!-- Botão hambúrguer: só aparece em telas até 900px (ver CSS). script.js liga/desliga a classe "menu-open" na sidebar -->
+            <button class="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="sidebar-menu">
+              <span class="menu-toggle-bar"></span>
+              <span class="menu-toggle-bar"></span>
+              <span class="menu-toggle-bar"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Menu (busca + seções). No desktop o wrapper é invisível (display: contents); no celular vira o painel que abre sob a barra do topo -->
+        <div class="sidebar-menu" id="sidebar-menu">
+
+        <!-- Campo de busca: o input fica invisível até receber foco (ver .search-row no CSS) e filtra os produtos -->
+        <label class="search-row" for="search">
+          <span>Pesquisar</span>
+          <input id="search" type="search" aria-label="Pesquisar" enterkeyhint="search" />
+          <!-- Ícone de lupa (SVG inline) -->
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6"></circle>
+            <path d="m16 16 4 4"></path>
+          </svg>
+        </label>
+
+        <!-- Botões de seção: o atributo data-view é lido por script.js (showView) para decidir qual view mostrar -->
+        <nav class="sidebar-sections" aria-label="Seções da ALUZ">
+          <a class="side-section-button active" href="#inicio" data-view="inicio">Início</a>
+          <a class="side-section-button" href="#produtos" data-view="pronto-entrega">Produtos</a>
+
+          <!-- Carrinho: o contador (#cart-badge) é atualizado por script.js e some quando o carrinho está vazio -->
+          <a class="side-section-button" href="#carrinho" data-view="carrinho">Carrinho<span class="cart-badge" id="cart-badge" hidden>0</span></a>
+
+          <a class="side-section-button" href="#ensaio" data-view="ensaio-fotos">Ensaio de Fotos</a>
+
+          <a class="side-section-button" href="#informacoes" data-view="informacoes">Informações</a>
+
+        </nav>
+
+        <!-- Contato fixo (WhatsApp e, se configurado, Instagram): preenchido por renderStoreInfo() em script.js -->
+        <div class="sidebar-contact" id="sidebar-contact"></div>
+        </div>
+
+      </header>
+
+      <!-- ---------------------------- Área principal (views) ---------------------------- -->
+      <main class="main-area">
+        <!-- HOME — galeria do ensaio e atalhos para as duas cores da polo -->
+        <section class="home-view" id="home-view" aria-label="Página inicial">
+          <h1 class="visually-hidden">ALUZ, streetwear da rua</h1>
+          <div class="home-photos" role="region" aria-label="Ensaio da polo">
+            <div class="home-photos-track" id="home-photos-track"></div>
+            <span class="home-photos-hint" aria-hidden="true">ARRASTE PARA VER MAIS →</span>
+            <button class="home-pause" type="button">Pausar</button>
+          </div>
+          <div class="home-products" id="home-products" role="group" aria-label="Polos disponíveis"></div>
+        </section>
+
+        <!-- VIEW 1 — Produtos (catálogo): começa oculta (hidden) e é mostrada por script.js -->
+        <section class="catalog" id="catalog-view" aria-labelledby="catalog-title" hidden>
+          <!-- Cabeçalho do catálogo + contador de peças (#product-count é atualizado por renderProducts) -->
+          <div class="catalog-heading">
+            <div>
+              <h1 id="catalog-title">Produtos</h1>
+            </div>
+            <p class="catalog-count" role="status"><span id="product-count">0</span> PEÇAS</p>
+          </div>
+
+            <!-- Detalhe do produto / tela de medidas: preenchido por openProductDetail() e openMeasures().
+                 Sem aria-live de propósito: ao abrir, o script move o foco para o título e o leitor de tela anuncia a tela nova -->
+            <div class="product-detail" id="product-detail" hidden></div>
+          <!-- Lista de produtos: preenchida por renderProducts(); o contador acima avisa leitores de tela quando a busca muda a lista -->
+          <div class="product-grid" id="product-grid"></div>
+
+        </section>
+
+        <!-- VIEW 2 — Ensaio de Fotos: página própria, separada do catálogo -->
+        <section class="photoshoot-section" id="photoshoot-section" aria-labelledby="photoshoot-title" hidden>
+          <div class="photoshoot-heading">
+            <h1 id="photoshoot-title">Ensaio de Fotos</h1>
+          </div>
+          <!-- A galeria é desenhada por renderPhotoshoot() (js/app.js) a partir da lista `photoshoot` em js/data.js. -->
+          <div class="photoshoot-gallery" id="photoshoot-gallery" role="region" aria-label="Galeria do ensaio"></div>
+        </section>
+
+        <!-- VIEW 3 — Carrinho: reaproveita o visual de "Informações"; o conteúdo é desenhado por renderCart() em script.js -->
+        <section class="info-view cart-view" id="cart-view" aria-labelledby="cart-title" hidden>
+          <div class="info-heading">
+            <h1 id="cart-title">Carrinho</h1>
+          </div>
+          <div class="cart-content" id="cart-content"></div>
+        </section>
+
+        <!-- VIEW 4 — Informações: como comprar, pagamento, envio e trocas (conteúdo vem de SITE_INFO em script.js) -->
+        <section class="info-view" id="info-view" aria-labelledby="info-title" hidden>
+          <div class="info-heading">
+            <h1 id="info-title">Informações</h1>
+          </div>
+          <div class="info-content" id="info-content"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Avisos curtos do carrinho para leitores de tela -->
+    <p class="visually-hidden" id="cart-status" role="status"></p>
+
+    <!-- Scripts carregados no fim do body para que todos os elementos acima já existam; a ordem importa (data.js primeiro).
+         Os parâmetros "?v=" forçam o navegador a recarregar os arquivos após mudanças -->
+    <script src="js/data.js?v=36"></script>
+    <script src="js/app.js?v=47"></script>
+  </body>
+</html>

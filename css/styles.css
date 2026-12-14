@@ -1,0 +1,3100 @@
+/**
+ * ALUZ — Folha de estilos (styles.css)
+ *
+ * Estilos de todo o site da ALUZ (streetwear underground): layout com barra lateral fixa,
+ * catálogo de produtos, detalhe/medidas, ensaio de fotos e a intro animada.
+ * O visual final é preto e branco com estética punk/skate (bordas tracejadas, sombras duras,
+ * títulos inclinados em Anton, uma fonte web hospedada em fonts/).
+ *
+ * Como o arquivo está organizado (ordem de cima para baixo):
+ *  - Variáveis, reset e layout geral (app-shell + barra lateral + área principal)
+ *  - Views: Ensaio de Fotos, Catálogo, Detalhe do produto, Medidas e Informações
+ *  - Bloco "Black-and-white punk skate direction": SOBRESCREVE regras anteriores (a ordem importa!)
+ *  - Media queries responsivas (1180px, 900px, 560px). Até 900px a barra lateral vira barra no topo com menu hambúrguer
+ *  - Alturas de tela cheia usam 100dvh (com 100vh logo acima como fallback): no celular o dvh acompanha a barra de endereço do navegador
+ *  - Intro animada (escuro -> clarão -> logo -> site)
+ *
+ * Main functionality:
+ *  - Definir o tema escuro e as cores base via variáveis CSS
+ *  - Estilizar os componentes gerados por index.html e por script.js (innerHTML)
+ *  - Garantir responsividade e respeitar prefers-reduced-motion na intro
+ *
+ * Observação: os blocos antigos que não eram usados por index.html nem por script.js (menu em pílulas, feed,
+ * modo claro, layout "hero" etc.) foram removidos na limpeza do código.
+ */
+
+/* ===================================== SEÇÃO 1: Variáveis globais =====================================
+   --black              : fundo escuro (quase preto)
+   --panel              : fundo da barra lateral
+   --line               : cor das linhas divisórias
+   --text / --muted     : cor do texto principal e do texto secundário
+   --sidebar-width      : largura da barra lateral (reduzida em telas menores, ver media queries)
+   --header-height      : altura de um cabeçalho superior (0px = não há cabeçalho hoje)
+   ====================================================================================================== */
+
+:root {
+  --black: #0a0a0a;
+  --panel: #101010;
+  --line: rgba(255, 255, 255, 0.16);
+  --text: #f4f1e8;
+  --muted: #a7a49b;
+  --sidebar-width: 300px;
+  --header-height: 0px;
+}
+
+/* Fonte dos títulos: Anton (licença OFL, ver fonts/OFL.txt), hospedada junto com o site.
+   font-display: swap mostra o texto na hora com a fonte reserva e troca quando a Anton termina de carregar.
+   O intervalo de pesos impede o navegador de engrossar a Anton (que já é pesada) com negrito falso. */
+@font-face {
+  font-family: "Anton";
+  src: url("../fonts/anton-latin-400.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ===================================== SEÇÃO 2: Reset e base ===================================== */
+
+/* border-box: padding e borda entram na largura declarada, o que simplifica o cálculo dos layouts */
+* {
+  box-sizing: border-box;
+}
+
+/* Foco do teclado: contorno visível em qualquer link, botão ou campo (só aparece ao navegar com Tab, não em cliques de mouse).
+   :where() mantém a especificidade em zero, então regras mais específicas (como o campo de busca) continuam valendo. */
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Texto presente na página (para leitores de tela e buscadores), mas fora da vista */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Títulos que recebem foco por script (ao abrir um produto) não precisam de contorno: o foco ali serve ao leitor de tela */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* Página sem rolagem global (overflow: hidden): quem rola são as views internas (catálogo, ensaio) */
+html,
+body {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #080808;
+  color: var(--text);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Botões e inputs herdam a fonte do site (por padrão o navegador usa uma fonte própria) */
+button,
+input {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+/* ===================================== SEÇÃO 3: Layout principal =====================================
+   Grade de duas colunas: barra lateral (largura fixa) + área principal (ocupa o resto). Altura = tela inteira. */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) 1fr;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* ===================================== SEÇÃO 4: Barra lateral ===================================== */
+
+/* Barra lateral: fica acima da área principal (z-index) para projetar sua sombra sobre ela */
+.sidebar {
+  position: relative;
+  z-index: 2;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--panel);
+  box-shadow: 12px 0 30px rgba(0, 0, 0, 0.13);
+}
+
+/* Faixa superior com a logo da marca */
+.brand-row {
+  height: 50px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Botão da logo (clicável: volta para Produtos) — sem aparência de botão padrão */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 100%;
+  padding: 0 20px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  cursor: pointer;
+}
+
+/* Logo ajustada pela altura, mantendo a proporção */
+.brand-logo {
+  height: 28px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+/* Linha de busca: mostra o texto "Pesquisar" + ícone de lupa; o input real fica escondido até receber foco */
+.search-row {
+  position: relative;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  padding: 0 48px 0 20px;
+  border-bottom: 1px solid var(--line);
+  color: #e7e8ee;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: text;
+}
+
+/* O input cobre toda a linha, mas começa transparente (opacity: 0) — assim o clique em qualquer ponto da linha foca o campo */
+.search-row input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  padding: 0 48px 0 20px;
+  opacity: 0;
+  cursor: text;
+}
+
+/* Ao focar: o input aparece por cima (z-index) com o fundo do painel e o rótulo "Pesquisar" some */
+.search-row:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.search-row:focus-within input {
+  opacity: 1;
+  z-index: 2;
+  background: var(--panel);
+}
+
+.search-row:focus-within > span {
+  opacity: 0;
+}
+
+/* Ícone de lupa posicionado no canto direito (apenas contorno, sem preenchimento) */
+.search-row svg {
+  position: absolute;
+  right: 18px;
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: #dfe0e7;
+  stroke-width: 1.8;
+}
+
+/* Ações do cabeçalho mobile: escondidas no desktop; o visual mobile está na SEÇÃO 11. */
+.header-actions {
+  display: none;
+}
+
+.cart-toggle {
+  display: none;
+}
+
+/* Botão hambúrguer: no desktop fica escondido e o menu permanece aberto na barra lateral. */
+.menu-toggle {
+  display: none;
+}
+
+.sidebar-menu {
+  display: contents;
+}
+
+/* ------------------------------ Navegação por seções (em uso) ------------------------------ */
+
+/* Contêiner do <nav> com os três botões de seção */
+.sidebar-sections {
+  border-bottom: 1px solid var(--line);
+}
+
+/* Botão de seção: ocupa toda a largura, texto alinhado à esquerda, com linha divisória no topo */
+.side-section-button {
+  width: 100%;
+  height: 42px;
+  padding: 0 20px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: #dcdde5;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Hover e estado ativo (view aberta): invertem as cores — fundo claro, texto escuro */
+.side-section-button:hover,
+.side-section-button.active {
+  background: #ecece8;
+  color: #090b24;
+}
+
+/* ===================================== SEÇÃO 5: Área principal ===================================== */
+
+/* Coluna da direita */
+.main-area {
+  position: relative;
+  min-width: 0;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--black);
+}
+
+/* Regra essencial: garante que elementos com o atributo `hidden` realmente sumam, mesmo quando outras
+   regras definem `display` (grid, flex...). script.js usa `hidden` para alternar as views. */
+[hidden] {
+  display: none !important;
+}
+
+/* ===================================== SEÇÃO 6: View "Informações" e contato da barra lateral ===================================== */
+
+/* Contato fixo no fim da barra lateral (no celular vira o último item do painel do menu; ver media query de 900px) */
+.sidebar-contact {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--line);
+}
+
+.sidebar-contact-title {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.sidebar-contact-links,
+.info-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Botão de contorno (WhatsApp / Instagram): inverte as cores no hover, como os botões de seção */
+.sidebar-contact-links a,
+.info-links a {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid rgba(244, 241, 232, 0.5);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.sidebar-contact-links a:hover,
+.info-links a:hover {
+  background: #ecece8;
+  border-color: #ecece8;
+  color: #090b24;
+}
+
+.sidebar-contact-links a:focus-visible,
+.info-links a:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* View "Informações": rola na vertical, como a do Ensaio de Fotos */
+.info-view {
+  height: calc(100vh - var(--header-height));
+  height: calc(100dvh - var(--header-height));
+  overflow-y: auto;
+  padding: 44px 50px;
+}
+
+.info-heading {
+  min-height: 100px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.info-heading h1 {
+  margin: 12px 0 0;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
+  font-size: clamp(42px, 4.5vw, 60px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* Blocos em colunas que se ajustam à largura disponível (1 coluna no celular) */
+.info-content {
+  max-width: 980px;
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.info-block {
+  padding: 22px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.info-block h2 {
+  margin: 0 0 12px;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.info-policy-button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.info-policy-button:hover {
+  background: #f4f1e8;
+  color: #080808;
+}
+
+.policy-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(80vh, 760px);
+  max-height: min(80dvh, 760px);
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 8px 8px 0 rgba(255, 255, 255, 0.12);
+}
+
+.policy-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.82);
+}
+
+.policy-dialog-inner {
+  position: relative;
+  max-height: inherit;
+  overflow-y: auto;
+  padding: 26px;
+}
+
+.policy-dialog h2 {
+  margin: 0 56px 18px 0;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
+  font-size: 26px;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.policy-dialog p {
+  margin: 0;
+  color: #dcdde5;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.policy-dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-size: 28px;
+  cursor: pointer;
+}
+
+.info-block p,
+.info-block li {
+  margin: 0;
+  color: #dcdde5;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-line; /* respeita "\n" digitado nos textos de SITE_INFO */
+}
+
+.info-block ol,
+.info-block ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.info-block li + li {
+  margin-top: 6px;
+}
+
+/* Bloco que ocupa a largura toda da grade (usado pelas perguntas frequentes) */
+.info-block-wide {
+  grid-column: 1 / -1;
+}
+
+/* Frete e prazo por região: nome à esquerda, valor e prazo à direita */
+.info-block .ship-list {
+  padding-left: 0;
+  list-style: none;
+}
+
+/* Duas linhas fixas por região (nome em cima, valor e prazo embaixo): o alinhamento fica igual em qualquer largura */
+.ship-list li {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ship-list li:first-child {
+  border-top: 0;
+}
+
+.ship-list strong {
+  display: block;
+  margin-top: 2px;
+  font-weight: 700;
+}
+
+.info-block .info-note {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Perguntas frequentes: lista que abre e fecha (<details>), com "+" / "−" no lugar da setinha padrão */
+.faq-item {
+  border-top: 1px solid var(--line);
+}
+
+.faq-item:first-of-type {
+  border-top: 0;
+}
+
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary::after {
+  content: "+";
+  flex: none;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.faq-item[open] summary::after {
+  content: "−";
+}
+
+.faq-item p {
+  padding-bottom: 14px;
+}
+
+/* ===================================== SEÇÃO 7: View "Ensaio de Fotos" ===================================== */
+
+.photoshoot-section {
+  height: calc(100vh - var(--header-height));
+  height: calc(100dvh - var(--header-height));
+  overflow-y: auto;
+  padding: 28px 34px 48px 50px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+/* Cabeçalho com o título e a linha divisória abaixo */
+.photoshoot-heading {
+  min-height: 100px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Estilo do título */
+.photoshoot-heading h1 {
+  margin: 12px 0 0;
+  font-size: clamp(50px, 5.5vw, 82px);
+  line-height: 0.9;
+  letter-spacing: -5px;
+  font-weight: 400;
+}
+
+/* Faixa horizontal com encaixe por foto; no celular o visitante arrasta para ver as próximas */
+.photoshoot-gallery {
+  display: flex;
+  min-width: 0;
+  gap: 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 16px 8px 20px;
+  scroll-padding-inline: 8px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+/* Cada foto do ensaio: proporção 4:3 e imagem preenchendo o quadro (object-fit: cover) */
+.photoshoot-item {
+  position: relative;
+  flex: 0 0 min(420px, 42vw);
+  aspect-ratio: 4 / 3;
+  margin: 0;
+  overflow: hidden;
+  background: #ecece7;
+  scroll-snap-align: start;
+}
+
+.photoshoot-item img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+/* Etiqueta numerada (01, 02...) no canto inferior direito da foto */
+.photoshoot-item figcaption {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  min-width: 34px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(8, 12, 52, 0.86);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* A foto ocupa o quadro inteiro e mantém a interação de botão */
+.photoshoot-open {
+  width: 100%;
+  height: 100%;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.photoshoot-open:focus-visible {
+  outline-offset: -4px; /* o quadro corta (overflow: hidden) um contorno desenhado para fora */
+}
+
+.photoshoot-item[hidden] {
+  display: none; /* foto cujo arquivo não existe */
+}
+
+/* ------------------------------ Lightbox (foto ampliada) ------------------------------ */
+.lightbox {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(5, 5, 5, 0.96);
+  color: var(--text);
+}
+
+.lightbox::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.lightbox-inner {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 64px 72px 20px;
+}
+
+.lightbox-figure {
+  min-height: 0;
+  margin: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+}
+
+.lightbox-image {
+  align-self: center; /* centraliza na vertical (no celular, com foto "deitada", sobra espaço acima e abaixo) */
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.lightbox-count {
+  padding-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.lightbox-close,
+.lightbox-nav {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(244, 241, 232, 0.4);
+  border-radius: 50%;
+  background: rgba(8, 8, 8, 0.7);
+  color: var(--text);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lightbox-close:hover,
+.lightbox-nav:hover {
+  background: #f4f1e8;
+  color: #080808;
+}
+
+.lightbox-close {
+  top: 12px;
+  right: 12px;
+}
+
+.lightbox-nav {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.lightbox-prev { left: 14px; }
+.lightbox-next { right: 14px; }
+
+.lightbox.is-single .lightbox-nav {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .lightbox-inner {
+    padding: 64px 12px 16px;
+  }
+
+  .lightbox-nav {
+    top: auto;
+    bottom: 96px;
+    transform: none;
+  }
+
+  .lightbox-prev { left: 10px; }
+  .lightbox-next { right: 10px; }
+}
+
+/* Lista de drops: o botão fica um pouco abaixo do texto */
+.info-block p + .info-links {
+  margin-top: 12px;
+}
+
+/* ===================================== SEÇÃO 8: View "Produtos" (catálogo) ===================================== */
+
+/* Contêiner do catálogo: rola na vertical; a barra de rolagem fina e discreta (scrollbar-*) combina com o tema escuro */
+.catalog {
+  height: calc(100vh - var(--header-height));
+  height: calc(100dvh - var(--header-height));
+  overflow-y: auto;
+  padding: 28px 34px 48px 50px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+/* Cabeçalho: título à esquerda e contador "N PEÇAS" à direita, alinhados pela base */
+.catalog-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  min-height: 92px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* ------------------------------ Modo "medidas" ------------------------------
+   A classe .measure-view é adicionada por script.js (openMeasures). Ela remove bordas e
+   reduz o espaçamento superior para a tela de medidas ficar mais limpa. */
+.catalog.measure-view {
+  padding-top: 20px;
+}
+
+.catalog.measure-view .product-detail {
+  max-width: 980px;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0 auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.catalog.measure-view .measure-poster {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100dvh - var(--header-height) - 40px);
+  object-fit: contain;
+}
+
+.catalog.measure-view .measure-heading {
+  border: 0;
+}
+
+/* Título acessível da tela de medidas, inserido via JS no lugar do cabeçalho padrão */
+.measure-heading {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.measure-heading.visually-hidden {
+  min-height: 0;
+  display: block;
+}
+
+/* Impact em caixa alta, levemente inclinado (skewX) e com sombra dura — identidade visual punk */
+.measure-heading h1 {
+  margin: 0;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
+  font-size: clamp(38px, 4vw, 64px);
+  line-height: 0.9;
+  letter-spacing: -1px;
+  text-transform: uppercase;
+  transform: skewX(-5deg);
+  text-shadow: 3px 3px 0 #3b3b3b;
+}
+
+/* Pequeno texto acima do título (não presente no HTML atual) */
+.catalog-heading .eyebrow {
+  margin: 0 0 8px;
+}
+
+/* Título do catálogo; letter-spacing negativo aproxima as letras (efeito mais compacto e agressivo) */
+.catalog-heading h1 {
+  margin: 0 0 17px;
+  font-size: clamp(38px, 4vw, 64px);
+  line-height: 0.9;
+  letter-spacing: -3px;
+  font-weight: 400;
+}
+
+/* Contador "N PEÇAS" */
+.catalog-count {
+  margin: 0 0 20px;
+  color: #c9cad3;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ------------------------------ Lista de produtos ------------------------------ */
+/* Cada produto ocupa uma linha inteira, empilhados na vertical */
+.product-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Card de produto na listagem: foto à esquerda (até 28% da largura) e informações à direita */
+.product-listing {
+  height: auto;
+  display: grid;
+  grid-template-columns: minmax(170px, 28%) 1fr;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(4, 7, 29, 0.3);
+}
+
+/* Foto alinhada à altura do card; o corte central remove as margens vazias */
+.listing-image {
+  position: relative; /* referência para o selo VENDIDO */
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #fff;
+}
+
+.listing-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Tamanho do desenho placeholder dentro da listagem (usado quando o produto não tem foto) */
+.listing-image .garment {
+  width: 38%;
+  height: 54%;
+}
+
+/* Coluna de informações; justify-content: flex-end empurra o conteúdo para a base do card */
+.listing-info {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 20px 24px;
+  background: #080808;
+}
+
+/* Nome do produto: Impact, caixa alta e fonte fluida */
+.listing-info h2 {
+  max-width: 470px;
+  margin: 0 0 10px;
+  color: #f4f1e8;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
+  font-size: clamp(22px, 2.3vw, 34px);
+  line-height: 0.95;
+  letter-spacing: -0.5px;
+  text-transform: uppercase;
+}
+
+/* Descrição: pre-line respeita as quebras de linha (\n) escritas em script.js */
+.product-description {
+  margin: 0 0 14px;
+  color: #d7d6cf;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: pre-line;
+}
+
+/* Rodapé do card (cor e preço) ocupando toda a largura */
+.listing-info .detail-meta {
+  width: 100%;
+}
+
+/* Botões em formato de pílula ("VER PRODUTO" e "VER MEDIDAS"): contorno que vira preenchido no hover */
+.measure-button,
+.product-open-button {
+  align-self: flex-start;
+  height: 30px;
+  margin: -4px 0 12px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: transparent;
+  color: #f4f1e8;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.measure-button:hover,
+.product-open-button:hover {
+  border-color: #f4f1e8;
+  background: #f4f1e8;
+  color: #080808;
+}
+
+/* Aparência de botão desabilitado (esmaecido, sem cursor de clique) */
+.measure-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Linha de botões do card; flex-wrap permite quebrar para a linha de baixo em telas estreitas */
+.listing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.listing-actions .product-open-button,
+.listing-actions .whatsapp-button {
+  margin: 0;
+}
+
+/* Classe herdada do botão antigo de WhatsApp: hoje só estiliza o aviso "PEÇA VENDIDA". Os botões de compra são .cart-button e .buy-now-button (fim do arquivo) */
+.whatsapp-button {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  margin: -4px 0 12px;
+  padding: 0 13px;
+  border: 1px solid #25d366;
+  border-radius: 999px;
+  color: #25d366;
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.whatsapp-button:hover {
+  background: #25d366;
+  color: #080808;
+}
+
+/* ------------------------------ Peça vendida ------------------------------
+   Aplicado por script.js quando o produto tem soldOut: true. */
+
+/* Botão desativado no lugar de "COLOCAR NO CARRINHO" / "COMPRAR JÁ": cinza, sem hover e sem cursor de clique */
+.whatsapp-button.is-sold-out,
+.whatsapp-button.is-sold-out:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: transparent;
+  color: #a7a49b;
+  cursor: not-allowed;
+}
+
+/* Selo no canto da foto */
+.sold-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  padding: 5px 10px;
+  background: #080808;
+  color: #f4f1e8;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
+  font-size: 13px;
+  letter-spacing: 1px;
+  line-height: 1;
+}
+
+/* Foto esmaecida e em preto e branco */
+.product-listing.is-sold-out .listing-image img,
+.detail-image.is-sold-out img {
+  opacity: 0.6;
+  filter: grayscale(1);
+}
+
+/* ------------------------------ Placeholder de peça (desenho CSS) ------------------------------
+   Quando um produto não tem foto (ou o arquivo da foto não carrega), app.js desenha uma silhueta de roupa com o texto "ALUZ".
+   A classe base .garment é um retângulo; modificadores por categoria (garment-shirt, -polo, -jaqueta, -calca)
+   recortam a forma com clip-path. Quem escolhe o modificador é GARMENT_SHAPES, em app.js
+   ("camiseta" -> shirt, "casaco" -> jaqueta, "calça" -> calca...); categorias sem forma própria, como "acessório", usam a base. */
+.garment {
+  position: relative;
+  width: 60%;
+  height: 68%;
+  background: #20242b;
+  box-shadow: 0 13px 28px rgba(0, 0, 0, 0.14);
+}
+
+.garment::before,
+.garment::after {
+  content: "";
+  position: absolute;
+  top: 12%;
+  width: 29%;
+  height: 35%;
+  background: inherit;
+}
+
+.garment::before {
+  left: -23%;
+  transform: skewY(12deg);
+}
+
+.garment::after {
+  right: -23%;
+  transform: skewY(-12deg);
+}
+
+/* Camiseta/polo: clip-path desenha o contorno com mangas e gola (polygon com pontos em %) */
+.garment-shirt,
+.garment-polo {
+  clip-path: polygon(23% 8%, 38% 0, 62% 0, 77% 8%, 100% 18%, 88% 48%, 75% 42%, 75% 100%, 25% 100%, 25% 42%, 12% 48%, 0 18%);
+}
+
+.garment-polo {
+  background: #d9d7ce;
+}
+
+.garment-polo::before,
+.garment-polo::after {
+  background: #d9d7ce;
+}
+
+/* Jaqueta: corpo mais comprido e mangas mais longas */
+.garment-jaqueta {
+  width: 58%;
+  height: 74%;
+  clip-path: polygon(25% 5%, 38% 0, 62% 0, 75% 5%, 100% 24%, 88% 45%, 74% 38%, 74% 100%, 26% 100%, 26% 38%, 12% 45%, 0 24%);
+  background: #343943;
+}
+
+/* Calça: duas pernas separadas por um recorte em V na parte de baixo */
+.garment-calca {
+  width: 44%;
+  height: 82%;
+  clip-path: polygon(12% 0, 88% 0, 92% 100%, 58% 100%, 50% 35%, 42% 100%, 8% 100%);
+  background: #252936;
+}
+
+/* Desliga as "mangas" feitas com pseudo-elementos (definidas acima); a forma final usa só o clip-path */
+.garment::before,
+.garment::after {
+  display: none;
+}
+
+/* Texto "ALUZ" estampado no centro da silhueta */
+.garment-label {
+  position: absolute;
+  inset: 42% 10% auto;
+  color: #f5f5ef;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
+  font-size: clamp(14px, 1.5vw, 24px);
+  font-style: italic;
+  font-weight: 900;
+  text-align: center;
+  letter-spacing: -1px;
+}
+
+.garment-polo .garment-label,
+.garment-polo + .garment-label {
+  color: #191c25;
+}
+
+/* Mensagem "Nenhuma peça encontrada." exibida quando a busca não retorna resultados */
+.empty-state {
+  grid-column: 1 / -1;
+  margin: 40px 0;
+  color: #aeb1c2;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ===================================== SEÇÃO 9: Detalhe do produto e medidas ===================================== */
+
+/* Painel de duas colunas (foto ~58% + informações). Começa oculto; a classe .visible (adicionada por JS) ativa o display: grid */
+.product-detail {
+  min-height: 520px;
+  grid-template-columns: minmax(360px, 58%) 1fr;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(4, 7, 29, 0.3);
+}
+
+/* Só vira grid quando visível — a regra [hidden] acima garante que fique escondido no resto do tempo */
+.product-detail.visible {
+  display: grid;
+}
+
+/* Coluna da galeria: foto principal em cima e miniaturas embaixo */
+.detail-gallery {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #080808;
+}
+
+/* Foto principal do detalhe (também usada para a imagem de medidas) */
+.detail-image {
+  position: relative; /* referência para o selo VENDIDO */
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: #080808;
+  overflow: hidden;
+}
+
+.detail-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Tamanho do desenho placeholder na tela de detalhe */
+.detail-image .garment {
+  width: 52%;
+  height: 62%;
+}
+
+/* Miniaturas centralizadas; quebram linha para manter todas as fotos visíveis */
+.detail-thumbnails {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px;
+  background: #080808;
+}
+
+/* Miniatura clicável: semitransparente por padrão */
+.detail-thumbnail {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  padding: 0;
+  border: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+/* Miniatura selecionada (ou sob o mouse): opacidade total e borda clara */
+.detail-thumbnail.active,
+.detail-thumbnail:hover {
+  border-color: var(--text);
+  opacity: 1;
+}
+
+.detail-thumbnail img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Coluna de informações; padding-top grande abre espaço para o botão "voltar" posicionado de forma absoluta */
+.detail-info {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 74px 38px 42px;
+}
+
+/* Botão "‹ Todas as peças" / "‹ Voltar ao produto" fixado no canto superior esquerdo da coluna */
+.detail-back {
+  position: absolute;
+  top: 24px;
+  left: 38px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: transparent;
+  color: #f2f2ed;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Linha pequena "categoria / cor" acima do nome */
+.detail-category {
+  margin: 0 0 6px;
+  color: #aeb1c2;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+/* Nome do produto no detalhe: caixa alta, tamanho fluido */
+.detail-info h1 {
+  max-width: 420px;
+  margin: 0 0 10px;
+  color: #f4f4ef;
+  font-size: clamp(32px, 3.5vw, 58px);
+  line-height: 0.95;
+  letter-spacing: -2px;
+  text-transform: uppercase;
+}
+
+/* Descrição no detalhe: texto um pouco maior e com mais espaçamento entre linhas que na listagem */
+.detail-info .product-description {
+  margin: 0 0 16px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.detail-info .whatsapp-button {
+  margin: 0 0 16px;
+}
+
+.detail-info .detail-measure-button {
+  margin-top: 0;
+}
+
+/* Rodapé com cor (esquerda) e preço (direita), separado por uma linha no topo */
+.detail-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e9e9e4;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ===================================== SEÇÃO 10: Tema preto e branco (punk / skate) =====================================
+   Este bloco vem DEPOIS das regras acima e as SOBRESCREVE (mesma especificidade -> vence a última declarada).
+   Por isso, para entender a aparência final de um componente, leia também o que está aqui.
+   ======================================================================================================================== */
+
+/* Black-and-white punk skate direction */
+
+/* Fundo preto com textura sutil: pontinhos (radial-gradient) + uma linha diagonal quase invisível */
+body {
+  background-color: #080808;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.045) 0.7px, transparent 0.7px),
+    linear-gradient(115deg, transparent 0 48%, rgba(255, 255, 255, 0.025) 49%, transparent 50%);
+  background-size: 5px 5px, 100% 100%;
+}
+
+/* Barra lateral em cinza quase preto, com bordas brancas translúcidas */
+.sidebar {
+  background: #101010;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.main-area {
+  background: #080808;
+}
+
+/* Logo em escala de cinza com mais contraste */
+.brand-logo {
+  filter: grayscale(1) contrast(1.25);
+}
+
+/* Todas as linhas divisórias passam a ter a mesma cor translúcida */
+.search-row,
+.sidebar-sections,
+.catalog-heading,
+.photoshoot-heading {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.catalog-heading,
+.photoshoot-heading {
+  position: relative;
+}
+
+/* Linha tracejada decorativa sob os cabeçalhos: gradiente repetido com 9px de traço e 8px de vão */
+.catalog-heading::after,
+.photoshoot-heading::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    #f4f1e8 0 9px,
+    transparent 9px 17px
+  );
+  opacity: 0.8;
+}
+
+/* Botões do menu: sem cantos arredondados, texto em caixa alta e fundo transparente */
+.side-section-button {
+  border-radius: 0;
+  background: transparent;
+  color: #f4f1e8;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+}
+
+.side-section-button:hover,
+.side-section-button.active {
+  background: #f4f1e8;
+  color: #090909;
+}
+
+/* Fonte de impacto (Impact) para títulos e textos de destaque */
+.catalog-heading h1,
+.photoshoot-heading h1 {
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+/* Efeito "cartaz": texto inclinado (skewX) com sombra dura deslocada (3px 3px sem blur) */
+.catalog-heading h1,
+.photoshoot-heading h1 {
+  transform: skewX(-5deg);
+  transform-origin: left center;
+  text-shadow: 3px 3px 0 #3b3b3b;
+}
+
+/* Cantos retos e sombra dura branca deslocada (5px 5px) — visual de colagem/zine */
+.product-detail,
+.photoshoot-item {
+  border-radius: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 5px 5px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Fotos do ensaio levemente tortas: pares giram +1°, ímpares -1°; no hover endireitam e aumentam um pouco */
+.photoshoot-item:nth-child(even) {
+  transform: rotate(1deg);
+}
+
+.photoshoot-item:nth-child(odd) {
+  transform: rotate(-1deg);
+}
+
+.photoshoot-item:hover {
+  transform: rotate(0) scale(1.015);
+  z-index: 1;
+}
+
+.photoshoot-item figcaption {
+  border-radius: 0;
+  background: #080808;
+}
+
+/* ===================================== SEÇÃO 11: Responsividade ===================================== */
+
+/* Telas até 1180px */
+@media (max-width: 1180px) {
+  .catalog {
+    padding-right: 24px;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------------
+   Telas até 900px (celulares e tablets): LAYOUT MOBILE
+   A barra lateral vira uma barra no topo (logo + atalhos de carrinho e menu). Busca e seções ficam num painel
+   que abre sob a barra quando script.js adiciona a classe "menu-open" na .sidebar.
+   Se mudar este breakpoint, mude também MOBILE_MENU_QUERY em script.js.
+   --------------------------------------------------------------------------------------------------- */
+@media (max-width: 900px) {
+  /* Uma coluna só: barra do topo (altura automática) + área principal ocupando o resto da tela */
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  /* overflow: visible deixa o painel do menu "sair" da barra; z-index alto para ficar acima do conteúdo */
+  .sidebar {
+    height: auto;
+    overflow: visible;
+    z-index: 30;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  }
+
+  .brand-row {
+    height: 56px;
+    justify-content: space-between;
+    padding-right: 8px;
+    border-bottom: 0;
+  }
+
+  .brand {
+    padding: 0 16px;
+  }
+
+  .brand-logo {
+    height: 30px;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Atalho do carrinho: mesmo quadro de 44px do botão do menu. */
+  .cart-toggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .cart-toggle:focus-visible {
+    outline: 2px solid #f4f1e8;
+    outline-offset: 2px;
+  }
+
+  .cart-toggle svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: #f4f1e8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.6;
+  }
+
+  .cart-toggle-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border: 1px solid #080808;
+    border-radius: 999px;
+    background: #f4f1e8;
+    color: #080808;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .cart-toggle-badge[hidden] {
+    display: none;
+  }
+
+  /* Botão hambúrguer: 44x44px (tamanho mínimo confortável para toque) com 3 barras */
+  .menu-toggle {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .menu-toggle:focus-visible {
+    outline: 2px solid #f4f1e8;
+    outline-offset: 2px;
+  }
+
+  .menu-toggle-bar {
+    display: block;
+    width: 22px;
+    height: 2px;
+    background: #f4f1e8;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+
+  /* Aberto: as 3 barras viram um "X" (centros 7px afastados = 2px de barra + 5px de gap) */
+  .sidebar.menu-open .menu-toggle-bar:nth-child(1) {
+    transform: translateY(7px) rotate(45deg);
+  }
+
+  .sidebar.menu-open .menu-toggle-bar:nth-child(2) {
+    opacity: 0;
+  }
+
+  .sidebar.menu-open .menu-toggle-bar:nth-child(3) {
+    transform: translateY(-7px) rotate(-45deg);
+  }
+
+  /* Painel do menu: escondido por padrão; aparece logo abaixo da barra, por cima do conteúdo */
+  .sidebar-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-height: calc(100vh - 56px);
+    max-height: calc(100dvh - 56px);
+    overflow-y: auto;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 18px 30px rgba(0, 0, 0, 0.55);
+  }
+
+  .sidebar.menu-open .sidebar-menu {
+    display: block;
+  }
+
+  /* Itens do menu maiores: texto de 13px e altura de 52px */
+  .search-row {
+    height: 52px;
+    padding-left: 16px;
+    font-size: 13px;
+  }
+
+  .search-row input {
+    padding-left: 16px;
+    font-size: 16px; /* 16px evita o zoom automático do iOS ao focar o campo */
+  }
+
+  .sidebar-sections {
+    border-bottom: 0;
+  }
+
+  /* Contato deixa de ficar preso à base da barra lateral e vira o último item do painel do menu */
+  .sidebar-contact {
+    position: static;
+    padding: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .sidebar-contact-links a,
+  .info-links a {
+    height: 44px; /* área de toque confortável */
+  }
+
+  .side-section-button {
+    height: 52px;
+    padding: 0 16px;
+    font-size: 13px;
+  }
+
+  /* Área principal: ocupa a linha 1fr da grade (a altura vem do grid, não mais de 100vh) */
+  .main-area {
+    height: auto;
+    min-height: 0;
+  }
+
+  /* As telas principais passam a ter 100% da altura da área principal */
+  .catalog,
+  .photoshoot-section,
+  .info-view {
+    height: 100%;
+  }
+
+  /* Informações */
+  .info-view {
+    padding: 28px 28px 40px;
+    overflow-x: hidden; /* as fotos levemente giradas poderiam gerar rolagem horizontal */
+  }
+
+  .photoshoot-heading {
+    min-height: 72px;
+  }
+
+  .photoshoot-item figcaption {
+    font-size: 11px;
+  }
+
+  /* Catálogo */
+  .catalog {
+    padding: 28px 28px 48px;
+  }
+
+  .catalog-heading {
+    min-height: 72px;
+  }
+
+  /* Cards: altura se ajusta ao conteúdo (botões de 44px podem quebrar de linha) */
+  .product-listing {
+    height: auto;
+    grid-template-columns: 38% 1fr;
+  }
+
+  .listing-info {
+    padding: 16px;
+  }
+
+  .listing-info h2 {
+    font-size: clamp(18px, 5vw, 28px);
+    letter-spacing: 0;
+  }
+
+  .product-description {
+    font-size: 12px;
+  }
+
+  /* Botões com texto legível e área de toque de 44px */
+  .measure-button,
+  .product-open-button {
+    height: 44px;
+    font-size: 11px;
+  }
+
+  .whatsapp-button {
+    min-height: 44px;
+    font-size: 11px;
+  }
+
+  /* Detalhe do produto: 1 coluna (foto em cima, informações embaixo) */
+  .product-detail {
+    min-height: 0;
+  }
+
+  .product-detail.visible {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-info {
+    padding: 80px 22px 30px;
+  }
+
+  .detail-back {
+    top: 16px;
+    left: 22px;
+    height: 44px;
+    font-size: 12px;
+  }
+
+  .detail-thumbnail {
+    width: 56px;
+    height: 56px;
+    flex-basis: 56px;
+  }
+
+  .measure-heading h1 {
+    font-size: clamp(26px, 8vw, 38px);
+    letter-spacing: -0.5px;
+  }
+
+}
+
+/* Celulares (até 560px) */
+@media (max-width: 560px) {
+  .catalog {
+    padding: 26px 26px 44px;
+  }
+
+  .info-view {
+    padding: 26px 26px 36px;
+  }
+
+  .photoshoot-section {
+    padding: 26px 26px 44px;
+  }
+
+  .photoshoot-heading h1 {
+    font-size: clamp(34px, 10vw, 50px);
+    letter-spacing: -2px;
+  }
+
+  .info-heading {
+    min-height: 72px;
+  }
+
+  .photoshoot-gallery {
+    padding-inline: 6px;
+  }
+
+  .photoshoot-item {
+    flex-basis: 82%;
+  }
+
+  .product-listing {
+    grid-template-columns: minmax(0, 1fr);
+    border: 0;
+    background: transparent;
+  }
+
+  .listing-image img {
+    object-fit: contain;
+  }
+
+  .listing-image img[data-slug="bone-aluz"] {
+    filter: brightness(1.12);
+  }
+
+  .listing-info {
+    justify-content: flex-start;
+    padding: 14px 0 20px;
+    background: transparent;
+  }
+
+  .listing-info .detail-category,
+  .listing-info .product-description {
+    display: none;
+  }
+
+  .listing-info h2 {
+    order: 1;
+    max-width: none;
+    margin-bottom: 8px;
+    font-size: clamp(22px, 6vw, 30px);
+  }
+
+  .listing-info .detail-meta {
+    order: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    margin-bottom: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  .listing-actions {
+    order: 3;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .listing-actions .product-open-button {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
+  }
+
+}
+
+/* Quem prefere menos movimento: o hambúrguer muda de forma sem animação */
+@media (prefers-reduced-motion: reduce) {
+  .menu-toggle-bar {
+    transition: none;
+  }
+}
+
+/* Rótulo de destaque no modal de finalização do pedido */
+.eyebrow {
+  margin: 0 0 12px;
+  color: #d0d1da;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/* ===== Intro: escuro -> clarão -> site ===== */
+
+/* Camada que cobre a tela inteira (position: fixed, z-index altíssimo). Fundo preto; clicar nela pula a intro */
+#intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+  cursor: pointer;
+  transition: opacity 0.9s ease, visibility 0.9s;
+}
+
+/* Estado de saída (classe adicionada por endIntro() em script.js): fade-out e deixa de receber cliques */
+#intro.sai {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* brilho que vem de longe e cresce, tipo farol se aproximando */
+
+/* Sequência da intro: .intro-glow cresce -> .intro-flash estoura -> .intro-skip aparece */
+.intro-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40vmax;
+  height: 40vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffdf2 0%, rgba(255, 250, 225, 0.85) 25%, rgba(255, 245, 210, 0) 70%);
+  transform: translate(-50%, -50%) scale(0.05);
+  opacity: 0;
+  animation: introGlow 0.7s cubic-bezier(0.5, 0, 0.9, 0.4) 0.1s forwards;
+}
+
+/* o brancão que estoura a tela e vai apagando */
+.intro-flash {
+  position: absolute;
+  inset: 0;
+  background: #fffdf5;
+  opacity: 0;
+  animation: introFlash 1s ease-out 0.6s forwards;
+}
+
+/* Texto "clique para pular" na base da tela; surge com um pequeno atraso */
+.intro-skip {
+  position: absolute;
+  bottom: 28px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: rgba(8, 8, 8, 0.4);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  opacity: 0;
+  animation: introSkip 0.3s ease 0.9s forwards;
+}
+
+/* Keyframes do brilho: aparece pequeno e vai crescendo até 2.2x, como um farol se aproximando */
+@keyframes introGlow {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.05); }
+  30%  { opacity: 0.9; }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(2.2); }
+}
+
+/* Keyframes do clarão: sobe para 100% de opacidade quase na hora e apaga gradualmente */
+@keyframes introFlash {
+  0%   { opacity: 0; }
+  8%   { opacity: 1; }
+  24%  { opacity: 0.72; }
+  55%  { opacity: 0.22; }
+  100% { opacity: 0; }
+}
+
+/* Keyframes do aviso de pular: apenas aparece (to = estado final) */
+@keyframes introSkip {
+  to { opacity: 1; }
+}
+
+/* Para quem prefere menos movimento, pula a intro inteira. */
+@media (prefers-reduced-motion: reduce) {
+  #intro {
+    display: none;
+  }
+}
+
+/* ===================================== CARRINHO DE COMPRAS =====================================
+   Botões de compra, seletor de tamanho, aviso "no carrinho" e a view do carrinho.
+   A view reaproveita .info-view / .info-heading (altura, rolagem, título e paddings mobile). */
+
+/* Contador ao lado de "Carrinho" no menu: contorno que acompanha a cor do botão (também no hover/ativo) */
+.cart-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  margin-left: 10px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.cart-badge[hidden] {
+  display: none;
+}
+
+/* "COLOCAR NO CARRINHO" (contorno) e "COMPRAR JÁ" (preenchido) */
+.buy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -4px 0 12px;
+}
+
+/* Nos cards os botões entram na mesma linha de "VER PRODUTO" */
+.listing-actions .buy-actions {
+  display: contents;
+}
+
+.detail-info .buy-actions {
+  margin: 0 0 16px;
+}
+
+.cart-button,
+.buy-now-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  margin: 0;
+  padding: 0 13px;
+  border: 1px solid #f4f1e8;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cart-button {
+  background: transparent;
+  color: #f4f1e8;
+}
+
+.buy-now-button {
+  background: #f4f1e8;
+  color: #080808;
+}
+
+.cart-button:hover {
+  background: #f4f1e8;
+  color: #080808;
+}
+
+.buy-now-button:hover {
+  background: transparent;
+  color: #f4f1e8;
+}
+
+/* Seletor de tamanho (detalhe e medidas) */
+.size-picker,
+.color-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.size-picker-label {
+  width: 100%;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.35px;
+  text-transform: uppercase;
+}
+
+.size-chip,
+.color-chip {
+  min-width: 42px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 0;
+  background: transparent;
+  color: #f4f1e8;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.size-chip:hover,
+.color-chip:hover {
+  border-color: #f4f1e8;
+}
+
+.size-chip.active,
+.color-chip.active {
+  border-color: #f4f1e8;
+  background: #f4f1e8;
+  color: #080808;
+}
+
+/* Tamanho esgotado: riscado, apagado e sem clique */
+.size-chip:disabled,
+.size-chip:disabled:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+  color: rgba(244, 241, 232, 0.4);
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.size-hint,
+.cart-error {
+  margin: 0;
+  color: #ff7a6b;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.size-hint {
+  width: 100%;
+}
+
+.size-hint[hidden],
+.cart-error[hidden] {
+  display: none;
+}
+
+/* Aviso que aparece no canto da tela ao colocar uma peça no carrinho */
+.cart-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid #f4f1e8;
+  background: #101010;
+  box-shadow: 4px 4px 0 #f4f1e8;
+  color: #f4f1e8;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+}
+
+.cart-toast.show {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.cart-toast button {
+  flex: none;
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  background: #f4f1e8;
+  color: #080808;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* View do carrinho: itens à esquerda, resumo fixo à direita */
+.cart-content {
+  max-width: 980px;
+  margin-top: 28px;
+}
+
+.cart-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+
+.cart-items {
+  display: grid;
+  gap: 14px;
+}
+
+.cart-item {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.cart-item-image {
+  position: relative;
+  min-height: 150px;
+  overflow: hidden;
+  background: #080808;
+}
+
+.cart-item-image img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.cart-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.cart-item-info .detail-category {
+  margin: 0;
+}
+
+.cart-item-info h2 {
+  margin: 0;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.cart-size,
+.cart-color {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.cart-size select,
+.cart-color select {
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 0;
+  background: #080808;
+  color: #f4f1e8;
+}
+
+.cart-size select,
+.cart-color select {
+  height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.cart-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cart-qty {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.cart-qty button {
+  width: 36px;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  color: #f4f1e8;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.cart-qty button:hover {
+  background: #f4f1e8;
+  color: #080808;
+}
+
+/* "+" desativado quando a quantidade chegou ao estoque */
+.cart-qty button:disabled,
+.cart-qty button:disabled:hover {
+  background: transparent;
+  color: rgba(244, 241, 232, 0.3);
+  cursor: not-allowed;
+}
+
+/* Aviso "Últimas unidades" abaixo do tamanho, no carrinho */
+.cart-stock-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.cart-qty span {
+  min-width: 32px;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.cart-item-price {
+  font-size: 14px;
+}
+
+.cart-remove,
+.cart-link {
+  align-self: flex-start;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.cart-remove:hover,
+.cart-link:hover {
+  color: #f4f1e8;
+}
+
+/* Resumo do pedido */
+.cart-summary {
+  position: sticky;
+  top: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.cart-summary h2 {
+  margin: 0 0 14px;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.cart-summary dl {
+  margin: 0 0 18px;
+}
+
+.cart-summary dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: #dcdde5;
+  font-size: 13px;
+}
+
+.cart-summary dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.cart-summary .cart-total {
+  border-bottom: 0;
+  color: #f4f1e8;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.cart-error {
+  margin-bottom: 12px;
+}
+
+.cart-checkout {
+  width: 100%;
+  min-height: 44px;
+  font-size: 12px;
+}
+
+.cart-note {
+  margin: 12px 0 14px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.cart-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.cart-empty {
+  padding: 36px 0;
+}
+
+.cart-empty p {
+  margin: 0 0 18px;
+  font-size: 15px;
+}
+
+@media (max-width: 900px) {
+  .cart-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .cart-summary {
+    position: static;
+  }
+
+  /* Botões com texto legível e área de toque de 44px */
+  .cart-button,
+  .buy-now-button {
+    min-height: 44px;
+    font-size: 11px;
+  }
+
+  .listing-actions .cart-button,
+  .listing-actions .buy-now-button {
+    padding: 0 12px;
+  }
+
+  .size-chip,
+  .color-chip {
+    min-width: 48px;
+    height: 44px;
+  }
+
+  .cart-qty button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cart-size select,
+  .cart-color select {
+    height: 44px;
+  }
+
+  .cart-remove,
+  .cart-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 10px 0;
+  }
+
+  .cart-toast {
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    left: 16px;
+    max-width: none;
+    justify-content: space-between;
+  }
+
+  .cart-toast button {
+    height: 36px;
+  }
+}
+
+@media (max-width: 560px) {
+  .cart-item {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+}
+
+/* ===================================== Frete (CEP) no resumo do carrinho ===================================== */
+
+.cart-shipping {
+  margin-bottom: 14px;
+}
+
+.cart-shipping label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.cart-shipping-row {
+  display: flex;
+  gap: 8px;
+}
+
+.cart-shipping-row input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 0;
+  background: #080808;
+  color: #f4f1e8;
+  font-size: 14px;
+}
+
+.cart-shipping-button {
+  flex: none;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #f4f1e8;
+  border-radius: 0;
+  background: transparent;
+  color: #f4f1e8;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cart-shipping-button:hover:not(:disabled) {
+  background: #f4f1e8;
+  color: #080808;
+}
+
+.cart-shipping-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.cart-shipping-result {
+  min-height: 16px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.cart-shipping-result a {
+  color: var(--muted);
+  text-decoration: underline;
+}
+
+.cart-shipping-result a:hover {
+  color: #f4f1e8;
+}
+
+.cart-shipping-error {
+  color: #ff7a6b;
+  font-weight: 700;
+}
+
+/* ===================================== Tela de finalização (dados do cliente) ===================================== */
+
+.checkout-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 20px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+
+.checkout-modal:not([open]) {
+  display: none;
+}
+
+.checkout-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.82);
+}
+
+.checkout-card {
+  position: relative;
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 28px 26px 24px;
+  border: 1px solid #f4f1e8;
+  background: #101010;
+  box-shadow: 6px 6px 0 #f4f1e8;
+  color: #f4f1e8;
+}
+
+.checkout-card h2 {
+  margin: 0 0 6px;
+  font-family: "Anton", Impact, "Arial Black", sans-serif;
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.checkout-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: #f4f1e8;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cart-shipping-row input:focus {
+  outline: 0;
+  border-color: #f4f1e8;
+}
+
+.checkout-total {
+  margin: 4px 0 14px;
+}
+
+.checkout-total div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.checkout-total dd {
+  margin: 0;
+}
+
+.checkout-error {
+  margin: 0 0 12px;
+  color: #ff7a6b;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.checkout-error[hidden] {
+  display: none;
+}
+
+.checkout-submit {
+  width: 100%;
+  min-height: 44px;
+  font-size: 12px;
+}
+
+.checkout-card [data-checkout-whatsapp] {
+  width: 100%;
+  margin-top: 8px;
+  text-align: center;
+}
+
+.checkout-card .cart-note {
+  margin: 12px 0 0;
+}
+
+@media (max-width: 900px) {
+  /* 16px nos campos evita o zoom automático do iPhone ao tocar */
+  .cart-shipping-row input {
+    font-size: 16px;
+  }
+
+  .cart-shipping-row input,
+  .cart-shipping-button {
+    height: 44px;
+  }
+}
+
+@media (max-width: 560px) {
+  .checkout-modal {
+    padding: 0;
+    align-items: flex-end;
+  }
+
+  .checkout-card {
+    width: 100%;
+    max-height: 100dvh;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    box-shadow: none;
+  }
+}
+
+/* ===================================== Tela de finalização: campos com rótulo flutuante ===================================== */
+
+.checkout-card {
+  width: min(560px, 100%);
+}
+
+.ck-heading {
+  margin: 18px 0 10px;
+  color: #f4f1e8;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.ck-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ck-full {
+  grid-column: 1 / -1;
+}
+
+/* Endereço (largo) + Número (estreito) na mesma linha */
+.ck-grid:has(.ck-wide) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.ck-grid:has(.ck-wide) .ck-field {
+  grid-column: span 3;
+}
+
+.ck-grid:has(.ck-wide) .ck-full {
+  grid-column: 1 / -1;
+}
+
+.ck-grid:has(.ck-wide) .ck-wide {
+  grid-column: span 4;
+}
+
+.ck-grid:has(.ck-wide) .ck-wide + .ck-field {
+  grid-column: span 2;
+}
+
+.ck-field {
+  position: relative;
+}
+
+.ck-field input {
+  width: 100%;
+  height: 50px;
+  padding: 18px 12px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 10px;
+  background: #080808;
+  color: #f4f1e8;
+  font: inherit;
+  font-size: 14px;
+}
+
+.ck-field label {
+  position: absolute;
+  top: 16px;
+  left: 13px;
+  right: 12px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transition: top 0.12s ease, font-size 0.12s ease;
+}
+
+/* Rótulo sobe e encolhe quando o campo está em foco ou preenchido */
+.ck-field input:focus + label,
+.ck-field input:not(:placeholder-shown) + label {
+  top: 7px;
+  font-size: 10px;
+}
+
+.ck-field input:focus {
+  outline: 0;
+  border-color: #f4f1e8;
+}
+
+/* Campos que vêm do cálculo do frete (não editáveis) */
+.ck-locked input {
+  border-style: dashed;
+  background: #151515;
+  color: #cfccc3;
+  cursor: not-allowed;
+}
+
+.ck-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .ck-field input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .ck-grid:has(.ck-wide) .ck-field,
+  .ck-grid:has(.ck-wide) .ck-wide,
+  .ck-grid:has(.ck-wide) .ck-wide + .ck-field {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .listing-actions .cart-button,
+  .listing-actions .buy-now-button {
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 10px;
+  }
+}
+
+/* ===================================== HOME ===================================== */
+.home-view {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: minmax(240px, 1.55fr) minmax(220px, 0.85fr);
+  overflow-y: auto;
+  gap: clamp(12px, 1.6vw, 24px);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: clamp(20px, 2.8vw, 42px);
+}
+
+.home-photos {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #111;
+}
+
+.home-photos-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y pinch-zoom;
+  cursor: grab;
+}
+
+.home-photos-track::-webkit-scrollbar {
+  display: none;
+}
+
+.home-photos-track:active {
+  cursor: grabbing;
+}
+
+.home-photos-track.is-dragging {
+  cursor: grabbing;
+}
+
+.home-photo-group {
+  display: flex;
+  flex: 0 0 100%;
+  min-width: 0;
+  height: 100%;
+  gap: 4px;
+  padding-right: 4px;
+  box-sizing: border-box;
+}
+
+.home-photo-item {
+  flex: 0 0 calc((100% - 12px) / 4);
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+.home-photo-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+}
+
+.home-photo-open img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.home-photo-item[hidden] {
+  display: none;
+}
+
+@media (max-width: 1300px) and (min-width: 1001px) {
+  .home-photo-group {
+    flex-basis: 133.333%;
+  }
+}
+
+@media (max-width: 1000px) and (min-width: 701px) {
+  .home-photo-group {
+    flex-basis: 200%;
+  }
+}
+
+.home-photos-hint {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 8px 10px;
+  background: #080808;
+  color: #f4f1e8;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+@media (min-width: 1301px) {
+  .home-photos-hint {
+    display: none;
+  }
+}
+
+.home-products {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 1.2vw, 18px);
+  min-width: 0;
+  min-height: 0;
+}
+
+.home-product-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #fff;
+  color: #111;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-product-image {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+}
+
+.home-product-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: transform 0.35s ease;
+}
+
+.home-product-card[data-color="Branco"] .home-product-image {
+  background: #080808;
+}
+
+.home-product-card[data-color="Branco"] .home-product-image img {
+  object-fit: contain;
+  transform: scale(2);
+}
+
+.home-product-card:hover .home-product-image img {
+  transform: scale(1.035);
+}
+
+.home-product-card[data-color="Branco"]:hover .home-product-image img {
+  transform: scale(2.035);
+}
+
+.home-product-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 8px 10px 12px;
+  background: #fff;
+  color: #111;
+}
+
+.home-product-name {
+  font-size: clamp(11px, 1vw, 14px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+}
+
+.home-product-price {
+  margin-top: 4px;
+  color: #444;
+  font-size: clamp(11px, 0.95vw, 14px);
+}
+
+.home-product-card:focus-visible,
+.home-photo-open:focus-visible {
+  outline: 2px solid #f4f1e8;
+  outline-offset: -4px;
+}
+
+@media (max-width: 700px) {
+  .home-view {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(240px, 2fr) minmax(220px, 1fr);
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .home-products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .home-photos-track {
+    gap: 0;
+  }
+
+  .home-photo-group {
+    flex-basis: 400%;
+    gap: 0;
+    padding-right: 0;
+  }
+
+  .home-photo-item {
+    flex-basis: 25%;
+  }
+
+  .home-product-card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .home-product-copy {
+    padding: clamp(8px, 2.5vw, 12px);
+  }
+
+  .home-product-name {
+    font-size: clamp(10px, 2.8vw, 12px);
+  }
+
+  .home-product-price {
+    margin-top: 4px;
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-product-image img {
+    transition: none;
+  }
+}
+
+/* ===================================== Acessibilidade e ajustes finais ===================================== */
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--text);
+  background: #080808;
+  font-weight: 800;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+a.brand {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.side-section-button {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.home-pause {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--text);
+  background: #080808;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.measure-back {
+  margin: 0 0 12px;
+}
+
+.measure-table {
+  width: 100%;
+  margin: 0 0 20px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.measure-table caption {
+  margin-bottom: 10px;
+  font-weight: 800;
+  text-align: left;
+}
+
+.measure-table th,
+.measure-table td {
+  padding: 10px;
+  border: 1px solid var(--line);
+  text-align: center;
+}
+
+.measure-table thead th {
+  text-transform: capitalize;
+}
+
+.ck-field input[aria-invalid="true"] {
+  border-color: #ff7a6b;
+}
+
+@media (max-width: 900px) {
+  .cart-size select,
+  .cart-color select {
+    font-size: 16px; /* evita o zoom automático do iPhone */
+  }
+}
+
+/* Telas largas e baixas: o contato não passa por cima do menu */
+@media (min-width: 901px) {
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .brand-row,
+  .search-row,
+  .sidebar-sections,
+  .sidebar-contact {
+    flex-shrink: 0;
+  }
+
+  .sidebar-contact {
+    position: static;
+    margin-top: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-pause {
+    display: none; /* sem animação, não há o que pausar */
+  }
+}
