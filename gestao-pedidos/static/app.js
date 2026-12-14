@@ -155,8 +155,8 @@ function renderOrder(order) {
     <td class="order-total">${money(order.totalCents)}</td>
     <td>${statusPill(order.status)}</td>
     <td><div class="action-group">
-      <button type="button" class="row-action" aria-label="Ver pedido ${order.number}" title="Ver detalhes" data-view-order="${order.id}">◉</button>
-      <button type="button" class="row-action delete" aria-label="Excluir pedido ${order.number}" title="Excluir pedido" data-delete-order="${order.id}">×</button>
+      <button type="button" class="row-action" aria-label="Ver pedido ${order.number}" title="Ver detalhes" data-view-order="${order.id}">Ver</button>
+      <button type="button" class="row-action delete" aria-label="Excluir pedido ${order.number}" title="Excluir pedido" data-delete-order="${order.id}">Excluir</button>
     </div></td>
   </tr>`;
 }
