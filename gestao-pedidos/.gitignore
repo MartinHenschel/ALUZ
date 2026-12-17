@@ -1,2 +1,7 @@
 __pycache__/
 dados/
+dados/email.json
+dados/pedidos.sqlite3
+dados/backups/
+dados/sincronizacao.json
+__pycache__/
