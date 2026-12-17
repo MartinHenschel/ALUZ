@@ -22,7 +22,7 @@ const feedback = document.querySelector("[data-feedback]");
 const syncStatusElement = document.querySelector("[data-sync-status]");
 let searchTimer;
 let activeOrder = null;
-let syncInProgress = false;
+let lastSyncChanges = null;
 
 const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -36,6 +36,13 @@ const displayDateTime = (value) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 };
+const PAYMENT_LABELS = {
+  approved: "Confirmado", authorized: "Autorizado", pending: "Pendente", in_process: "Em análise",
+  in_mediation: "Em disputa", rejected: "Recusado", cancelled: "Cancelado", canceled: "Cancelado",
+  refunded: "Reembolsado", charged_back: "Contestado (chargeback)", expired: "Expirado"
+};
+const paymentLabel = (status) => PAYMENT_LABELS[status] || (status ? status : "Pendente");
+const orderAddress = (order) => order.shippingAddress || order.notes || "";
 const statusClass = (status) => `status-${STATUS_LABELS[status] ? status : "custom"}`;
 const statusPill = (status) => `<span class="status-pill ${statusClass(status)}">${escapeHTML(STATUS_LABELS[status] || state.statuses.find((item) => item.key === status)?.label || "Status")}</span>`;
 
@@ -61,31 +68,46 @@ function showFeedback(message, isError = false) {
   if (message) showFeedback.timer = window.setTimeout(() => { feedback.textContent = ""; }, 4500);
 }
 
-async function syncOnlineOrders() {
-  if (syncInProgress) return null;
-  syncInProgress = true;
+function renderSyncStatus(result) {
+  const badge = syncStatusElement;
+  if (result.configured === null) {
+    badge.textContent = "Sincronizando…";
+    badge.title = "A primeira sincronização ainda está em andamento.";
+    badge.dataset.state = "";
+  } else if (!result.configured) {
+    badge.textContent = "Sincronização online não configurada";
+    badge.title = "Configure a conexão no arquivo dados/sincronizacao.json.";
+    badge.dataset.state = "offline";
+  } else if (!result.ok) {
+    const connection = result.kind === "connection";
+    badge.textContent = connection ? "Sem conexão online" : "Erro na sincronização";
+    badge.title = result.error || "Falha na sincronização.";
+    badge.dataset.state = connection ? "offline" : "error";
+  } else {
+    const time = result.syncedAt
+      ? new Date(result.syncedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+      : "";
+    badge.textContent = `Online · atualizado às ${time}` +
+      (result.skipped ? ` · ${result.skipped} pedido(s) ignorado(s)` : "");
+    badge.title = result.skipped
+      ? `Pedidos com dados inválidos foram ignorados (veja a janela preta). Último: ${result.lastSkipped}`
+      : "Pedidos sincronizados com o serviço online.";
+    badge.dataset.state = result.skipped ? "warning" : "online";
+  }
+}
+
+// A sincronização roda em segundo plano no app.py; aqui só lemos o resultado.
+async function pollSync() {
   try {
     const result = await api("/api/sync");
-    if (!result.configured) {
-      syncStatusElement.textContent = "Sincronização online não configurada";
-      syncStatusElement.title = "Configure a conexão no arquivo dados/sincronizacao.json.";
-      syncStatusElement.dataset.state = "offline";
-      return result;
-    }
-    const time = new Date(result.syncedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    syncStatusElement.textContent = result.imported
-      ? `Online · ${result.imported} pedido(s) atualizado(s) · ${time}`
-      : `Online · atualizado às ${time}`;
-    syncStatusElement.title = "Pedidos sincronizados com o serviço online.";
-    syncStatusElement.dataset.state = "online";
-    return result;
+    renderSyncStatus(result);
+    const changed = lastSyncChanges === null ? result.changes > 0 : result.changes !== lastSyncChanges;
+    lastSyncChanges = result.changes;
+    if (changed) await refresh();
   } catch (error) {
-    syncStatusElement.textContent = "Sem conexão online";
+    syncStatusElement.textContent = "Aplicativo local indisponível";
     syncStatusElement.title = error.message;
     syncStatusElement.dataset.state = "error";
-    return null;
-  } finally {
-    syncInProgress = false;
   }
 }
 
@@ -150,7 +172,7 @@ function renderOrder(order) {
     <td><span class="order-number">#${order.number}</span></td>
     <td>${displayDate(order.createdAt)}</td>
     <td><span class="customer-name">${escapeHTML(order.customer)}</span><span class="customer-contact">${escapeHTML(order.phone || order.email || "Sem contato")}</span></td>
-    <td>${escapeHTML(payment)}<span class="item-subtitle">${escapeHTML(order.paymentStatus === "approved" ? "Confirmado" : ["cancelled", "canceled", "refunded", "charged_back"].includes(order.paymentStatus) ? "Cancelado" : "Pendente")}</span></td>
+    <td>${escapeHTML(payment)}<span class="item-subtitle">${escapeHTML(paymentLabel(order.paymentStatus))}</span></td>
     <td><span class="item-title" title="${escapeHTML(delivery)}">${escapeHTML(delivery)}</span></td>
     <td class="order-total">${money(order.totalCents)}</td>
     <td>${statusPill(order.status)}</td>
@@ -259,6 +281,9 @@ async function showOrder(orderId) {
     const history = (order.history || []).map((entry) => `
       <li><span>${entry.oldStatus ? `${escapeHTML(entry.oldStatusLabel || STATUS_LABELS[entry.oldStatus] || entry.oldStatus)} → ` : ""}<strong>${escapeHTML(entry.newStatusLabel || STATUS_LABELS[entry.newStatus] || entry.newStatus)}</strong></span><time>${displayDateTime(entry.changedAt)}</time></li>
     `).join("");
+    const emailLines = (order.emails || []).map((email) => `
+      <li><span>${escapeHTML(email.label)}${email.error ? ` — ${escapeHTML(email.error)}` : ""}</span><strong>${email.sent ? "Enviado" : email.error ? "Falhou" : "Na fila"}</strong></li>
+    `).join("");
     detailDialog.innerHTML = `
       <div class="detail-content">
         <div class="detail-top">
@@ -267,16 +292,18 @@ async function showOrder(orderId) {
         </div>
         <div class="detail-grid">
           <section class="detail-block"><h3>Cliente</h3><p><strong>${escapeHTML(order.customer)}</strong></p><p>${escapeHTML(order.phone || "Telefone não informado")}</p><p>${escapeHTML(order.email || "E-mail não informado")}</p></section>
-          <section class="detail-block"><h3>Pagamento e entrega</h3><p>Pagamento: ${escapeHTML(order.paymentMethod || "Não informado")}</p><p>Entrega: ${escapeHTML(order.deliveryMethod || "Não informado")}</p><p>Rastreio: ${escapeHTML(order.trackingCode || "Não informado")}</p></section>
+          <section class="detail-block"><h3>Pagamento e entrega</h3><p>Pagamento: ${escapeHTML(order.paymentMethod || "Não informado")} (${escapeHTML(paymentLabel(order.paymentStatus))})</p><p>Entrega: ${escapeHTML(order.deliveryMethod || "Não informado")}</p><p>Rastreio: ${escapeHTML(order.trackingCode || "Não informado")}</p></section>
         </div>
         <section class="detail-block"><h3>Itens do pedido</h3>${lines}<div class="detail-line"><span>Frete</span><strong>${money(order.shippingCents)}</strong></div><div class="detail-total"><span>Total</span><span>${money(order.totalCents)}</span></div></section>
-        ${order.notes ? `<section class="detail-block" style="margin-top:12px"><h3>Endereço / observações</h3><p>${escapeHTML(order.notes)}</p></section>` : ""}
+        ${order.shippingAddress ? `<section class="detail-block" style="margin-top:12px"><h3>Endereço de entrega</h3><p>${escapeHTML(order.shippingAddress)}</p></section>` : ""}
+        ${order.notes ? `<section class="detail-block" style="margin-top:12px"><h3>${order.shippingAddress ? "Observações" : "Endereço / observações"}</h3><p>${escapeHTML(order.notes)}</p></section>` : ""}
         <div class="detail-controls">
           <label class="detail-field">Status<select class="detail-status-select" data-detail-status>${statusOptions(order.status)}</select></label>
           <label class="detail-field">Código de rastreio<input class="detail-tracking-input" data-detail-tracking maxlength="80" value="${escapeHTML(order.trackingCode)}" placeholder="Opcional"></label>
           <button type="button" class="button button-primary" data-save-detail="${order.id}">Salvar alterações</button>
         </div>
         <section class="detail-block" style="margin-top:14px"><h3>Histórico de status</h3><ul class="detail-timeline">${history || "<li>Sem histórico</li>"}</ul></section>
+        ${emailLines ? `<section class="detail-block" style="margin-top:12px"><h3>E-mails ao cliente</h3><ul class="detail-timeline">${emailLines}</ul></section>` : ""}
         <div class="detail-actions">
           <button type="button" class="button button-danger" data-delete-order="${order.id}">Excluir pedido</button>
         <div class="print-actions">
@@ -318,14 +345,18 @@ function writePrintWindow(printWindow, title, content) {
     .label-box h2{font-size:22px}.label-box>strong{display:block;margin-top:30px;font-size:16px}.label-box hr{margin-top:24px}
     .check-column{width:50px;text-align:center!important}.signature-line{margin-top:60px;border-top:1px solid #222;padding-top:5px;text-align:center;font-size:11px}
     @media print{body{margin:0 auto;padding:0}.label-box{max-width:none;min-height:260px}}
-  </style></head><body>${content}<script>window.onload=()=>setTimeout(()=>window.print(),200)<\/script></body></html>`);
+  </style></head><body>${content}</body></html>`);
   printWindow.document.close();
+  window.setTimeout(() => {
+    try { printWindow.focus(); printWindow.print(); } catch { /* janela fechada */ }
+  }, 300);
 }
 
 function printOrderDocument(order, kind, options = {}) {
   const customer = escapeHTML(order.customer);
   const number = `#${order.number}`;
-  const address = escapeHTML(order.notes || "Endereço não informado");
+  const address = escapeHTML(orderAddress(order) || "Endereço não informado");
+  const observations = escapeHTML(order.shippingAddress ? order.notes : "");
   const items = (order.lines || []).map((line) => `
     <tr><td>${escapeHTML(line.name)}</td><td>${line.quantity}</td>${kind === "order" ? `<td>${money(line.unitPriceCents * line.quantity)}</td>` : ""}</tr>
   `).join("");
@@ -352,7 +383,7 @@ function printOrderDocument(order, kind, options = {}) {
     }
     if (options.payment) sections.push(`<p>Pagamento: ${escapeHTML(order.paymentMethod || "Não informado")} · Status: ${escapeHTML(STATUS_LABELS[order.status] || order.status)}</p>`);
     if (options.delivery) sections.push(`<p>Entrega: ${escapeHTML(order.deliveryMethod || "Não informado")} · Rastreio: ${escapeHTML(order.trackingCode || "Não informado")}</p>`);
-    if (options.notes) sections.push(`<section><h2>Endereço / observações</h2><p>${address}</p></section>`);
+    if (options.notes) sections.push(`<section><h2>Endereço / observações</h2><p>${address}</p>${observations ? `<p>${observations}</p>` : ""}</section>`);
     const content = `<header><strong>ALUZ</strong><span>Pedido ${number}</span></header><h1>${title}</h1>${sections.join("")}`;
     openPrintWindow(`${title} ${number}`, content);
     return;
@@ -588,6 +619,7 @@ createForm.addEventListener("submit", async (event) => {
     deliveryMethod: form.get("deliveryMethod"),
     trackingCode: form.get("trackingCode"),
     status: form.get("status"),
+    address: form.get("address"),
     notes: form.get("notes")
   };
   try {
@@ -668,14 +700,8 @@ document.addEventListener("keydown", (event) => {
 
 async function initializeDashboard() {
   await refresh();
-  const result = await syncOnlineOrders();
-  if (result && result.imported) await refresh();
+  await pollSync();
 }
 
 initializeDashboard().catch((error) => showFeedback(error.message, true));
-window.setInterval(async () => {
-  const result = await syncOnlineOrders();
-  if (result && result.imported) {
-    await refresh().catch((error) => showFeedback(error.message, true));
-  }
-}, 30_000);
+window.setInterval(pollSync, 10_000);

@@ -65,7 +65,7 @@
           </article>
           <article class="metric-card">
             <div class="metric-top"><span>Vendas registradas</span><span class="metric-icon green">R$</span></div>
-            <strong data-metric="revenue">—</strong><small>Exclui pedidos cancelados</small>
+            <strong data-metric="revenue">—</strong><small>Só pagos, sem cancelados</small>
           </article>
         </section>
 
@@ -144,7 +144,8 @@
         <label class="field">Entrega<input name="deliveryMethod" maxlength="100" placeholder="Correios, retirada, transportadora..."></label>
         <label class="field">Código de rastreio<input name="trackingCode" maxlength="80"></label>
         <label class="field">Status inicial<select name="status" data-create-status></select></label>
-        <label class="field field-wide">Endereço / observações<input name="notes" maxlength="500" placeholder="Informações úteis para separar ou entregar o pedido"></label>
+        <label class="field field-wide">Endereço de entrega<input name="address" maxlength="500" placeholder="Rua, número, bairro, cidade - UF, CEP"></label>
+        <label class="field field-wide">Observações<input name="notes" maxlength="500" placeholder="Informações úteis para separar ou entregar o pedido"></label>
       </div>
       <p class="form-error" data-form-error role="alert" hidden></p>
       <div class="dialog-actions"><button type="button" class="button button-outline" data-close-dialog>Cancelar</button><button type="submit" class="button button-primary">Salvar pedido</button></div>
