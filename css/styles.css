@@ -3098,3 +3098,25 @@ a.side-section-button {
     display: none; /* sem animação, não há o que pausar */
   }
 }
+/* ===================================== Informações: cards pequenos abaixo de "Pagamento" =====================================
+   Só em telas largas, onde cabem 3 colunas. A coluna do meio empilha Pagamento, Privacidade, Trocas e Contato,
+   ao lado de "Como comprar" e "Envio e prazo". Em telas menores a grade continua como antes. */
+@media (min-width: 1212px) {
+  .info-content:has(.info-payment) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto auto auto 1fr; /* a última linha absorve a sobra, alinhando as bases */
+  }
+
+  .info-how { grid-area: 2 / 1 / 6 / 2; }
+  .info-payment { grid-area: 2 / 2; }
+  .info-shipping { grid-area: 2 / 3 / 6 / 4; }
+  .info-privacy { grid-area: 3 / 2; }
+  .info-returns { grid-area: 4 / 2; }
+  .info-contact { grid-area: 5 / 2; }
+
+  .info-privacy,
+  .info-returns,
+  .info-contact {
+    padding-block: 16px;
+  }
+}

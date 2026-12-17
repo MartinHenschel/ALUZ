@@ -370,8 +370,12 @@ function getBuyButtonHTML(product) {
   </div>`;
 }
 
+// Categorias de roupa que sempre têm os tamanhos padrão, mesmo sem tabela de medidas ou estoque cadastrado.
+const SIZED_CATEGORIES = ["camiseta", "camisa", "polo", "moletom", "jaqueta", "casaco"];
+const DEFAULT_SIZES = ["P", "M", "G", "GG"];
+
 /**
- * Tamanhos disponíveis de um produto (as chaves de `measures`, ex.: ["P", "M", "G", "GG"]).
+ * Tamanhos disponíveis de um produto: as chaves de `measures` ou de `stock`; sem elas, P, M, G e GG nas categorias acima.
  *
  * @param {Product} product
  * @returns {string[]} Lista vazia quando a peça não tem tamanhos (ex.: boné regulável)
@@ -379,6 +383,7 @@ function getBuyButtonHTML(product) {
 function getSizes(product) {
   if (product.measures) return Object.keys(product.measures);
   if (product.stock && typeof product.stock === "object") return Object.keys(product.stock);
+  if (SIZED_CATEGORIES.includes(normalizeText(product.category))) return DEFAULT_SIZES;
   return [];
 }
 
@@ -793,23 +798,23 @@ function renderStoreInfo() {
         <li>No carrinho, confira tamanhos e quantidades e calcule o frete com o seu CEP.</li>
         <li>No carrinho, toque em “Finalizar pedido” e informe seus dados para pagar pelo checkout seguro do Mercado Pago.</li>
         <li>Se preferir, você também pode enviar o pedido pelo WhatsApp e combinar o pagamento com a loja.</li>
-      </ol>`]
+      </ol>`, "info-how"]
   ];
   if (SITE_INFO.payment.length) {
-    blocks.push(["Pagamento", `<ul>${SITE_INFO.payment.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`]);
+    blocks.push(["Pagamento", `<ul>${SITE_INFO.payment.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`, "info-payment"]);
   }
   const shippingText = SITE_INFO.shipping.trim();
   const shippingList = shippingListHTML();
   if (shippingText || shippingList) {
-    blocks.push(["Envio e prazo", `${shippingText ? `<p>${esc(shippingText)}</p>` : ""}${shippingList}`]);
+    blocks.push(["Envio e prazo", `${shippingText ? `<p>${esc(shippingText)}</p>` : ""}${shippingList}`, "info-shipping"]);
   }
   const privacyText = SITE_INFO.privacy.trim();
   if (privacyText) {
-    blocks.push(["Aviso de privacidade", '<button class="info-policy-button" type="button" data-policy-open="privacy">Ler aviso</button>']);
+    blocks.push(["Aviso de privacidade", '<button class="info-policy-button" type="button" data-policy-open="privacy">Ler aviso</button>', "info-privacy"]);
   }
   const returnsText = SITE_INFO.returns.trim();
   if (returnsText) {
-    blocks.push(["Trocas e devoluções", '<button class="info-policy-button" type="button" data-policy-open="returns">Ler termos</button>']);
+    blocks.push(["Trocas e devoluções", '<button class="info-policy-button" type="button" data-policy-open="returns">Ler termos</button>', "info-returns"]);
   }
   if (SITE_INFO.faq.length) {
     // <details> abre e fecha sem JavaScript e já funciona com teclado e leitor de tela
@@ -825,7 +830,7 @@ function renderStoreInfo() {
       <p>Quer saber primeiro quando sair peça nova? Entre na lista de avisos pelo WhatsApp.</p>
       <div class="info-links"><a href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(dropsText)}" ${linkAttrs} data-track="avise_drops">Quero ser avisado</a></div>`]);
   }
-  blocks.push(["Contato", `<div class="info-links">${contactLinks}</div>`]);
+  blocks.push(["Contato", `<div class="info-links">${contactLinks}</div>`, "info-contact"]);
 
   const policies = [
     ...(privacyText ? [{ id: "privacy", title: "Aviso de privacidade", text: privacyText }] : []),
