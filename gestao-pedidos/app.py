@@ -34,7 +34,7 @@ SYNC_PAGE_LIMIT = 250
 SYNC_MAX_PAGES = 20
 SYNC_INTERVAL_SECONDS = 30
 BACKUP_CHECK_SECONDS = 900
-BACKUP_KEEP_STARTUP = 10
+BACKUP_KEEP_STARTUP = 30
 BACKUP_KEEP_DAILY = 30
 DB_TIMEOUT_SECONDS = 30
 SYNC_LOCK = threading.Lock()
@@ -58,6 +58,7 @@ STATUS_LABELS = {
     "canceled": "Cancelado",
 }
 PAID_STATUSES = {"paid", "production", "shipped", "delivered"}
+LOST_PAYMENT = {"refunded", "charged_back", "cancelled", "canceled"}
 REMOTE_STATUSES = {"created", "paid", "canceled"}
 BR_STATES = {
     "acre": "AC", "alagoas": "AL", "amapa": "AP", "amazonas": "AM", "bahia": "BA",
@@ -231,6 +232,7 @@ def initialize_database():
             "WHERE customer_name=''"
         )
         emails.create_table(db)
+        db.execute("CREATE TABLE IF NOT EXISTS sync_failed (remote_id TEXT PRIMARY KEY, payload TEXT NOT NULL, error TEXT NOT NULL)")
         remove_orphan_customers(db)
 
 
@@ -334,7 +336,7 @@ def safe_backup(label):
 def backup_loop(stop_event):
     while not stop_event.wait(BACKUP_CHECK_SECONDS):
         today = datetime.now().strftime("%Y%m%d")
-        if not any(BACKUP_DIR.glob(f"pedidos-{today}-*.sqlite3")):
+        if not any(BACKUP_DIR.glob(f"pedidos-{today}-*-diario.sqlite3")):
             safe_backup("diario")
 
 
@@ -617,7 +619,7 @@ def create_order(payload):
     address = text(payload.get("address", ""), "endereço", 500)
     notes = text(payload.get("notes", ""), "observações", 500)
     status = payload.get("status", "created")
-    if status not in {item["key"] for item in list_statuses()}:
+    if not isinstance(status, str) or status not in {item["key"] for item in list_statuses()}:
         raise ValueError("Status inválido.")
     raw_items = payload.get("items")
     if raw_items is None:
@@ -643,7 +645,7 @@ def create_order(payload):
         unit_count += quantity
         if unit_count > 1000:
             raise ValueError("A quantidade total não pode passar de 1000 unidades.")
-        unit_price = money_to_cents(raw_item.get("unitPrice", 0), "preço unitário")
+        unit_price = money_to_cents(raw_item.get("unitPrice", 0), "preço unitário", allow_zero=False)
         items.append((name, quantity, unit_price))
     shipping = money_to_cents(payload.get("shipping", 0), "frete")
     subtotal = sum(quantity * unit_price for _, quantity, unit_price in items)
@@ -865,6 +867,11 @@ def import_remote_order(db, remote):
                 "Pedido %s: o site mudou para '%s', mas o status local '%s' foi mantido.",
                 remote_id, remote_status, old_status,
             )
+        before = db.execute("SELECT status FROM payments WHERE order_id=?", (existing["id"],)).fetchone()
+        # Pagamento perdido agora: cancela o que ainda não saiu, mesmo com mudança manual.
+        if (payment_status in LOST_PAYMENT and before and before["status"] not in LOST_PAYMENT
+                and old_status not in {"created", "shipped", "delivered"}):
+            next_status = "canceled"
         db.execute(
             "UPDATE orders SET status=?,subtotal_cents=?,shipping_cents=?,total_cents=?,"
             "shipping_address=?,customer_name=?,customer_email=?,customer_phone=?,"
@@ -941,7 +948,13 @@ def import_remote_orders(orders):
             reason = f"pedido {remote_id or '?'}: {error}"
             logging.warning("Pedido ignorado na sincronização (%s).", reason)
             skipped.append(reason)
+            if isinstance(remote_id, str):
+                with transaction() as db:
+                    db.execute("INSERT OR REPLACE INTO sync_failed VALUES(?,?,?)",
+                               (remote_id, json.dumps(remote), str(error)))
             continue
+        with transaction() as db:
+            db.execute("DELETE FROM sync_failed WHERE remote_id=?", (remote_id,))
         if result == "imported":
             imported += 1
     return imported, skipped
@@ -955,6 +968,9 @@ def sync_remote_orders():
     imported = 0
     skipped = []
     with SYNC_LOCK:
+        with transaction() as db:
+            pending = [json.loads(row["payload"]) for row in db.execute("SELECT payload FROM sync_failed")]
+        imported += import_remote_orders(pending)[0]
         cursor = get_sync_cursor()
         for _ in range(SYNC_MAX_PAGES):
             query = {}
@@ -1023,7 +1039,6 @@ def run_sync_cycle():
             if result["imported"]:
                 SYNC_STATE["changes"] += 1
             if result["skipped"]:
-                SYNC_STATE["skipped"] += len(result["skipped"])
                 SYNC_STATE["lastSkipped"] = result["skipped"][-1]
     with SYNC_STATE_LOCK:
         SYNC_STATE.update(update)
@@ -1036,8 +1051,14 @@ def sync_loop(stop_event):
 
 
 def sync_state():
+    with transaction() as db:
+        failed = db.execute("SELECT remote_id,error FROM sync_failed").fetchall()
     with SYNC_STATE_LOCK:
-        return dict(SYNC_STATE)
+        state = dict(SYNC_STATE)
+    state["skipped"] = len(failed)
+    if failed:
+        state["lastSkipped"] = f"pedido {failed[-1][0]}: {failed[-1][1]}"
+    return state
 
 
 # --------------------------------------------------------------------------
@@ -1088,6 +1109,7 @@ def update_orders(ids, status=None, tracking_code=None):
                         db.execute("UPDATE payments SET status='cancelled' WHERE order_id=?", (order_id,))
                     elif status == "created":
                         db.execute("UPDATE payments SET status='pending' WHERE order_id=?", (order_id,))
+            old_code = db.execute("SELECT tracking_code FROM orders WHERE id=?", (order_id,)).fetchone()[0]
             if tracking_code is not None:
                 db.execute(
                     "UPDATE orders SET tracking_code=?,updated_at=? WHERE id=?",
@@ -1096,6 +1118,8 @@ def update_orders(ids, status=None, tracking_code=None):
                 db.execute("UPDATE deliveries SET tracking_code=? WHERE order_id=?", (tracking_code, order_id))
             if status is not None:
                 emails.queue(db, order_id, row["status"], status)
+            if tracking_code and tracking_code != old_code:
+                emails.resend_tracking(db, order_id)
 
 
 def delete_orders(ids):
@@ -1126,6 +1150,12 @@ def picking_report(ids):
         ).fetchall()
         if len(orders) != len(ids):
             raise ValueError("Um ou mais pedidos selecionados não foram encontrados.")
+        blocked = db.execute(
+            "SELECT o.number FROM orders o JOIN payments p ON p.order_id=o.id WHERE o.id IN (%s) "
+            "AND (o.status='canceled' OR p.status IN ('refunded','charged_back','cancelled','canceled','in_mediation'))"
+            % ",".join("?" for _ in ids), ids).fetchall()
+        if blocked:
+            raise ValueError("Não separar (cancelado ou pagamento contestado): " + ", ".join(f"#{r[0]}" for r in blocked))
         items = db.execute(
             "SELECT i.product_name, SUM(i.quantity) AS quantity, "
             "GROUP_CONCAT(DISTINCT o.number) AS order_numbers "
@@ -1221,6 +1251,9 @@ class RequestHandler(BaseHTTPRequestHandler):
             handler()
         except (BrokenPipeError, ConnectionResetError):
             pass
+        except (OverflowError, TypeError):
+            logging.exception("Requisição inválida em %s %s", self.command, self.path)
+            self.safe_error(400, "Requisição inválida.")
         except sqlite3.OperationalError as error:
             logging.exception("Erro do banco de dados em %s %s", self.command, self.path)
             busy = "locked" in str(error).lower() or "busy" in str(error).lower()
@@ -1374,6 +1407,8 @@ class LocalHTTPServer(ThreadingHTTPServer):
 if __name__ == "__main__":
     # Backup antes de qualquer migração e antes de aceitar conexões.
     safe_backup("inicio")
+    if not any(BACKUP_DIR.glob(f"pedidos-{datetime.now():%Y%m%d}-*-diario.sqlite3")):
+        safe_backup("diario")
     initialize_database()
     emails.create_config_file()
     url = f"http://{HOST}:{PORT}"

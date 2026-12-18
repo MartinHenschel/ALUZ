@@ -175,7 +175,7 @@ function renderOrder(order) {
     <td>${escapeHTML(payment)}<span class="item-subtitle">${escapeHTML(paymentLabel(order.paymentStatus))}</span></td>
     <td><span class="item-title" title="${escapeHTML(delivery)}">${escapeHTML(delivery)}</span></td>
     <td class="order-total">${money(order.totalCents)}</td>
-    <td>${statusPill(order.status)}</td>
+    <td>${statusPill(order.status)}${order.status !== "canceled" && ["refunded", "charged_back", "cancelled", "canceled", "in_mediation"].includes(order.paymentStatus) ? '<strong style="display:block;color:#b42318">⚠ Não enviar</strong>' : ""}</td>
     <td><div class="action-group">
       <button type="button" class="row-action" aria-label="Ver pedido ${order.number}" title="Ver detalhes" data-view-order="${order.id}">Ver</button>
       <button type="button" class="row-action delete" aria-label="Excluir pedido ${order.number}" title="Excluir pedido" data-delete-order="${order.id}">Excluir</button>
@@ -266,7 +266,7 @@ function addItemRow() {
   row.innerHTML = `
     <label class="field">Produto<input data-item-name required maxlength="180" placeholder="Ex.: Polo ALUZ preta — M"></label>
     <label class="field">Qtd.<input data-item-quantity type="number" min="1" max="1000" value="1" required></label>
-    <label class="field">Preço unitário (R$)<input data-item-price type="number" min="0" step="0.01" value="0" required></label>
+    <label class="field">Preço unitário (R$)<input data-item-price type="number" min="0.01" step="0.01" required></label>
     <button class="remove-item-button" type="button" data-remove-item aria-label="Remover produto">×</button>`;
   document.querySelector("[data-item-rows]").appendChild(row);
 }
@@ -310,7 +310,6 @@ async function showOrder(orderId) {
           <button type="button" class="button button-outline" data-print-kind="order">Pedido</button>
           <button type="button" class="button button-outline" data-custom-print>Imprimir personalizado</button>
           <button type="button" class="button button-outline" data-print-kind="label">Etiqueta</button>
-          <button type="button" class="button button-outline" data-print-kind="declaration">Declaração</button>
           <button type="button" class="button button-outline" data-print-kind="picking">Separação</button>
           <button type="button" class="button button-outline" data-close-detail>Fechar</button>
         </div>
@@ -452,7 +451,7 @@ document.addEventListener("click", async (event) => {
     else {
       row.querySelector("[data-item-name]").value = "";
       row.querySelector("[data-item-quantity]").value = "1";
-      row.querySelector("[data-item-price]").value = "0";
+      row.querySelector("[data-item-price]").value = "";
     }
   } else if (target.closest("[data-new-order]")) {
     openCreateDialog();

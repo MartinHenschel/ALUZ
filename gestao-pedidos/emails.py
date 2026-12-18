@@ -117,6 +117,24 @@ def queue(db, order_id, old_status, new_status):
     )
 
 
+def resend_tracking(db, order_id):
+    """Reenvia o aviso de envio se ele já saiu e o rastreio mudou depois."""
+    if read_config() is None:
+        return
+    db.execute(
+        "UPDATE email_outbox SET sent_at=NULL,refusals=0,error='',next_try=? "
+        "WHERE order_id=? AND status='shipped' AND sent_at IS NOT NULL "
+        "AND (SELECT status FROM orders WHERE id=?)='shipped'",
+        (time.time() + WAIT_SECONDS, order_id, order_id))
+
+
+def body_from_text(source):
+    """Tira do "texto" o que o visual já mostra: saudação, itens, rastreio e assinatura."""
+    skip = ("Olá", "{itens}", "{rastreio}", "Dúvidas", "Equipe")
+    lines = (line.strip() for line in str(source or "").splitlines())
+    return "\n".join(line for line in lines if line and not line.startswith(skip))
+
+
 # ---------------------------------------------------------------- visual (HTML)
 
 def brl(value):
@@ -221,7 +239,7 @@ def render_html(config, order, items, values, title, text, with_logo):
     parts = {
         "assunto": escape(values["assunto"]),
         "titulo": escape(title),
-        "mensagem": escape(text),
+        "mensagem": escape(text).replace("\n", "<br>"),
         "numero": escape(str(values["numero"])),
         "linhas_itens": item_rows(items),
         "linha_frete": _cell("Custo de frete:", brl(shipping), True) if shipping is not None else "",
@@ -254,7 +272,7 @@ def compose(config, recipient, values, status, order=None, items=()):
 
     subject = " ".join(fill(template.get("assunto") or fallback["assunto"]).split())
     title = fill(template.get("titulo") or fallback["titulo"])
-    text = fill(template.get("mensagem") or fallback["mensagem"])
+    text = fill(template.get("mensagem") or body_from_text(template.get("texto")) or fallback["mensagem"])
     # texto simples (para quem não vê HTML): usa o "texto" antigo do JSON, se houver
     plain = fill(template["texto"]) if template.get("texto") else fill(
         f"Olá, {{nome}}!\n\n{text}\n\n{{itens}}\n{{rastreio}}" + FOOTER)
